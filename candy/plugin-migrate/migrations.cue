@@ -280,4 +280,17 @@ migrations: [
 		// so there is no touches_host half.
 		apply: "remapGitSubmodulesMode"
 	},
+	{
+		name: "deploy-volume-path-removed"
+		// THE LOCAL PLACEMENT NO LONGER CARRIES A CONTAINER PATH (DESIGN D-VOL-2, the
+		// volume-sharing cutover): a volume's path is the LAYER's (`volume: {path,
+		// sharing}`, D-VOL-1), and the local `volume:` entry only places a declared
+		// volume (`type` + `host`). spec.#DeployVolume dropped `path`, so an authored
+		// local path: is a closed-schema load failure and must be dropped here. The op
+		// vocabulary has no parent-path predicate — a document-wide `delete_key path`
+		// would strip a CANDY's layer path, the authoritative container path this
+		// cutover moves TO — so the exact path is a Go hook's job (same shape as
+		// remapEngineRunWord / remapGitSubmodulesMode).
+		apply: "stripDeployVolumePath"
+	},
 ]

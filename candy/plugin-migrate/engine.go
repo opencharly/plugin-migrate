@@ -108,6 +108,7 @@ var goHooks = map[string]func(*yaml.Node) bool{
 	"retireEmptyGroupNode":    retireEmptyGroupNode,    // barren `group:` node with nothing to promote → retired (reshape_retire_empty_group.go)
 	"remapEngineRunWord":      remapEngineRunWord,      // host `engine: {run: nerdctl}` → `{run: containerd}` direct-child remap (reshape_engine_word.go)
 	"remapGitSubmodulesMode":  remapGitSubmodulesMode,  // `git-submodules: {mode: bump}` → `{mode: ff}` direct-child remap (reshape_git_submodules_mode.go)
+	"stripDeployVolumePath":   stripDeployVolumePath,   // deploy volume placement `path:` removal (reshape_deploy_volume_path.go)
 }
 
 // migrationTable is the validated, declaration-ordered step list, loaded once at
