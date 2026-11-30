@@ -81,11 +81,13 @@ func TestStripDeployVolumePath_NoVolume(t *testing.T) {
 	}
 }
 
-// TestStripDeployVolumePath_DeclarativeOpMissesTheList is the R12 candidate comparison:
-// the declarative `delete_key path` op (candidate A) cannot reach a volume LIST ITEM at all —
-// the op walker targets entity mappings, not sequence entries — while the scoped hook
-// (candidate B) removes the deploy placement's retired path and keeps the candy's layer path.
-func TestStripDeployVolumePath_DeclarativeOpMissesTheList(t *testing.T) {
+// TestStripDeployVolumePath_DeclarativeOpOverStrips is the R12 candidate comparison, and it
+// ASSERTS both arms rather than logging them. A document-wide `delete_key path` (candidate A)
+// reaches the volume list items and strips BOTH the deploy placement's retired path AND a candy's
+// layer path — the authoritative container path this cutover moves TO — so it is rejected on
+// measured behavior. The scoped hook (candidate B) removes the deploy path and keeps the layer
+// path.
+func TestStripDeployVolumePath_DeclarativeOpOverStrips(t *testing.T) {
 	src := `app:
   pod:
     volume:
@@ -100,14 +102,15 @@ layer:
 	opDoc := parseDoc(t, src)
 	applyOp(opDoc, migrationOp{Op: "delete_key", Key: "path"})
 	opGot := renderDoc(t, opDoc)
+	t.Logf("candidate A (delete_key path): deploy path present=%v, layer path present=%v",
+		strings.Contains(opGot, "path: /var/lib/app"), strings.Contains(opGot, "path: /models"))
 	if strings.Contains(opGot, "path: /var/lib/app") {
-		t.Log("candidate A (delete_key path): the deploy placement's path is untouched -> the op cannot express the reshape")
-	} else {
-		t.Log("candidate A (delete_key path): removed the deploy placement's path")
+		t.Error("candidate A unexpectedly left the deploy placement path — re-check the rationale")
 	}
-	if !strings.Contains(opGot, "path: /models") {
-		t.Log("candidate A (delete_key path): ALSO stripped the candy layer path -> rejected")
+	if strings.Contains(opGot, "path: /models") {
+		t.Error("candidate A unexpectedly kept the candy layer path — the rejection rationale no longer holds")
 	}
+	t.Log("candidate A rejected: it also strips the candy layer path")
 
 	hookDoc := parseDoc(t, src)
 	stripDeployVolumePath(hookDoc)
@@ -118,5 +121,5 @@ layer:
 	if !strings.Contains(got, "path: /models") {
 		t.Errorf("candidate B stripped the candy layer path:\n%s", got)
 	}
-	t.Log("candidate B (stripDeployVolumePath): deploy path removed, layer path kept -> winner")
+	t.Log("candidate B winner: deploy path removed, layer path kept")
 }
