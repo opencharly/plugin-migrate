@@ -309,4 +309,16 @@ migrations: [
 		touches_host: true
 		apply:        "reshapePublishEndpoints"
 	},
+	{
+		name: "packaging-variant-shape"
+		// A PACKAGING SECTION TAKES DESIGN'S VARIANT SHAPE (opencharly/spec#485, DESIGN
+		// D-CANDY-6, D-DEF-4, D-NAME-1). `variants`/`plugins` become `variant`/`plugin`,
+		// `formats.<fmt>.depends` moves to `depend.<deb|rpm|pac|apk>`, `default_variant` is
+		// dropped and the default variant is keyed by the packaging `name`. The format
+		// re-keying (archlinux → pac) and the default re-keying are structural, so a Go
+		// hook. Project-only: no per-host document carries a packaging section. This step
+		// is what lets a PINNED pre-cutover candy (e.g. layer-charly@v2026.328.0806) load
+		// through the remote-cache auto-migration.
+		apply: "reshapePackagingVariant"
+	},
 ]

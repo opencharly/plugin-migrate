@@ -1,0 +1,408 @@
+charly:
+    candy:
+        description: |
+            The full charly toolchain on a deployment — the on-PATH charly CLI plus its composed VM / encrypted-storage / console-relay stack.
+            Full charly toolchain — the CLI binary + the VM stack (virtualization),
+            encrypted storage (gocryptfs), and console relay (socat) — composed into
+            ONE layer that works identically on container/pod, host/local, and
+            bootc/VM targets via the `virtualization` layer's mixed-entry `service:`
+            pattern. This is the single canonical `charly` layer: bake it where a
+            deployment needs a persistent on-`$PATH` charly or the full toolchain inside
+            (the `charly-mcp` server, the `*-charly` showcases, nested-pod orchestrators).
+            Images that only need transient in-container `charly` (the dbus delegation
+            path) need NOT bake it — the host copies `charly` in on demand
+            (`EnsureCharlyInDeployVenue`; see `/charly-tools:charly`).
+        candy:
+            - '@github.com/opencharly/pod-virtualization:v2026.321.0714'
+            - '@github.com/opencharly/layer-gocryptfs:v2026.272.0133'
+            - '@github.com/opencharly/layer-socat:v2026.272.0422'
+            # The four DETECTION-builders (pixi/npm/cargo/aur) are EXTERNAL out-of-process
+            # plugins; the candy de-submodule cutover (Phase 4) deleted their in-repo dirs, so
+            # they must be PINNED here for the connect path's pass-1 (the project's own candy
+            # closure) to vendor them by tag — a version-less remote ref would fall to the
+            # mutable default branch and hang on the freshness check.
+            #
+            # These pins are the BUILDER REPLY CONTRACT (opencharly/sdk#615, opencharly/sdk#608):
+            # the versions below are the ones `charly/charly.yml` ships. A pre-contract pin here
+            # is not cosmetic — the project closure vendors the OLD plugin by word, its reply
+            # carries no `output` discriminator, and every image that composes a builder-using
+            # candy fails to render with "returned no `output` discriminator"
+            # (opencharly/charly#1240). Bump them WITH the binary's own pins, never after.
+            #
+            # The pixi release below ALSO carries the stage's HOME/PIXI_HOME pins
+            # (opencharly/sdk#627): at v2026.326.2258 the emitted pixi stage set neither, so the
+            # environment landed outside the box home and every check reading `<home>/.pixi`
+            # failed in an image that built green.
+            - '@github.com/opencharly/plugin-builder-pixi/candy/plugin-builder-pixi:v2026.327.1705'
+            - '@github.com/opencharly/plugin-builder-npm/candy/plugin-builder-npm:v2026.327.0024'
+            - '@github.com/opencharly/plugin-builder-cargo/candy/plugin-builder-cargo:v2026.326.2259'
+            - '@github.com/opencharly/plugin-builder-aur/candy/plugin-builder-aur:v2026.327.0012'
+            # The example plugins the test fixtures + check beds host-build/connect by word ref —
+            # pinned here (post-cutover) so the project closure vendors them and the lazy-connect
+            # pass-1 finds them by word without a version-less remote fetch.
+            - '@github.com/opencharly/plugin-example-dispatch/candy/plugin-example-dispatch:v2026.272.0107'
+            - '@github.com/opencharly/plugin-example-bootstrap/candy/plugin-example-bootstrap:v2026.272.0055'
+            - '@github.com/opencharly/plugin-example-command/candy/plugin-example-command:v2026.272.0057'
+            - '@github.com/opencharly/plugin-example-deploy/candy/plugin-example-deploy:v2026.272.0059'
+            - '@github.com/opencharly/plugin-example-external/candy/plugin-example-external:v2026.272.0057'
+            - '@github.com/opencharly/plugin-example-kind/candy/plugin-example-kind:v2026.272.0055'
+            - '@github.com/opencharly/plugin-example-step/candy/plugin-example-step:v2026.272.0141'
+            - '@github.com/opencharly/plugin-example-stepkind/candy/plugin-example-stepkind:v2026.272.0140'
+            - '@github.com/opencharly/plugin-example-structkind/candy/plugin-example-structkind:v2026.272.0147'
+        distro:
+            # PACKAGE VERSION PIN — every distro installs an EXACT released charly so
+            # the install RUN text carries the version. A version bump CHANGES the
+            # emitted Containerfile line, invalidating exactly this layer while every
+            # layer above stays cached. Without the pin the install line is
+            # `... --needed charly` (version-independent), so BuildKit can never bust
+            # it and a rebuilt upstream package is silently ignored (RCA 2026-09-25:
+            # the githubrunner image baked a stale charly forever, so its welded
+            # plugin-review lacked AI_REVIEW_REASONING_EFFORT/MAX_TOKENS and every
+            # large review returned an empty completion).
+            #
+            # Format suffix: pac/apt/apk pin with `name=VERSION`; rpm/dnf pin with
+            # `name-VERSION` (the `=` form needs the pkgrel). The SAME `.Packages`
+            # list feeds each distro's UNINSTALL template, where every package
+            # manager wants the bare name (`pacman -Rs name=VERSION` and
+            # `apk del name=VERSION` both fail — measured; apt-get/dnf tolerate it,
+            # but must not rely on it). The bare-name guard is the `pkgName`
+            # template func, registered in `TemplateFuncs` of
+            # `sdk/buildkit/render.go`, rendered by candy/plugin-fleet's
+            # `buildkit.RenderTemplate` call at record time. The consumer-side
+            # templates that render `{{pkgName .}}` landed in opencharly/charly#690
+            # (MERGED, merge 57a66ec1) — the guard this pin depends on, so a pinned
+            # teardown no longer breaks on the strict managers.
+            #
+            # BUMP these five literals (and only these) to the version EACH literal's
+            # own distro repo serves — the install layer is the ONLY cache-invalidated
+            # layer. Each of those repos publishes ONE rotating artifact set per
+            # dispatch (no retention), so the five literals are only ever equal while
+            # every repo has been republished at the same release. Measured
+            # 2026-10-08T21:05Z against each published index: charly-arch,
+            # charly-fedora, charly-debian and charly-ubuntu serve 2026.279.2144;
+            # charly-alpine still serves 2026.268.1917. A literal is therefore
+            # correct iff ITS OWN repo serves it — forcing alpine to 2026.279.2144
+            # would break the apk install with `error: target not found` exactly as
+            # layer-charly#15 did for the other four.
+            debian:
+                # tailscale is a mandatory charly dep but is NOT in Debian main, so the
+                # .deb (packaging.formats.deb) omits it; the charly candy supplies it for
+                # deb-family via the tailscale apt repo. arch/fedora get tailscale from
+                # their native package's deps instead, so it is deb-family-scoped here.
+                package:
+                    - charly=2026.279.2144
+                    - tailscale
+                repo:
+                    - name: charly
+                      url: "https://opencharly.github.io/charly-debian"
+                      key: "https://opencharly.github.io/charly-debian/charly.gpg"
+                      suite: stable
+                      components: main
+                    - name: tailscale
+                      url: "https://pkgs.tailscale.com/stable/debian"
+                      key: "https://pkgs.tailscale.com/stable/debian/trixie.noarmor.gpg"
+                      suite: trixie
+                      components: main
+            ubuntu:
+                package:
+                    - charly=2026.279.2144
+                    - tailscale
+                repo:
+                    - name: charly
+                      url: "https://opencharly.github.io/charly-ubuntu"
+                      key: "https://opencharly.github.io/charly-ubuntu/charly.gpg"
+                      suite: stable
+                      components: main
+                    - name: tailscale
+                      url: "https://pkgs.tailscale.com/stable/ubuntu"
+                      key: "https://pkgs.tailscale.com/stable/ubuntu/noble.noarmor.gpg"
+                      suite: noble
+                      components: main
+            ubuntu-26.04:
+                # 26.04 is the org default and it does NOT match the generic `ubuntu:` section's
+                # suite above, which must stay noble for the 24.04 consumers that still resolve
+                # through `ubuntu:` (distro-ubuntu's boxes, plugin-mise).
+                #
+                # BOTH repos are re-declared, and that is the whole point of this section: PACKAGES
+                # union with `ubuntu:`, but REPO lists OVERRIDE - the most specific section wins
+                # outright. Declaring only tailscale here dropped the `charly` repo for 26.04 and
+                # the guest then failed to install the toolchain:
+                #   E: Unable to locate package charly
+                # measured on opencharly/distro-ubuntu#65's VM bed. Keep the two lists in step.
+                repo:
+                    - name: charly
+                      url: "https://opencharly.github.io/charly-ubuntu"
+                      key: "https://opencharly.github.io/charly-ubuntu/charly.gpg"
+                      suite: stable
+                      components: main
+                    - name: tailscale
+                      url: "https://pkgs.tailscale.com/stable/ubuntu"
+                      key: "https://pkgs.tailscale.com/stable/ubuntu/resolute.noarmor.gpg"
+                      suite: resolute
+                      components: main
+            fedora:
+                package:
+                    - charly-2026.279.2144
+                repo:
+                    - name: charly
+                      url: "https://opencharly.github.io/charly-fedora/amd64/"
+                      gpgkey: "https://opencharly.github.io/charly-fedora/RPM-GPG-KEY-charly"
+            arch:
+                package:
+                    - charly=2026.326.1922
+                repo:
+                    - name: charly
+                      server: "https://opencharly.github.io/charly-arch/amd64/"
+                      # The published key FILE (charly.gpg — fingerprint
+                      # 978DFF11A951A830F7ADA2D4062B073E9D1BAE2E): fetched via curl +
+                      # pacman-key --add by the unified pac install body. Deterministic
+                      # and keyserver-free, matching deb/ubuntu/fedora/alpine — a VM
+                      # guest cannot always reach the keyservers the fingerprint form
+                      # depends on.
+                      key: "https://opencharly.github.io/charly-arch/charly.gpg"
+                      siglevel: Required DatabaseOptional
+            alpine:
+                package:
+                    # NOT bumped with the other four: charly-alpine still serves
+                    # 2026.268.1917 (its last publish packaged that release), so this
+                    # literal is the served one. It moves when charly-alpine is
+                    # republished — see the pin-block comment above.
+                    - charly=2026.268.1917
+                repo:
+                    - name: charly
+                      url: "https://opencharly.github.io/charly-alpine/amd64/"
+                      key: "https://opencharly.github.io/charly-alpine/charly.rsa.pub"
+        # The `packaging:` section is the native-package metadata source for
+        # `charly generate-packages` (sdk/packagekit): the per-distro package repos
+        # (charly-alpine/arch/fedora/ubuntu/debian/openwrt) download this candy's
+        # charly.yml from the release and pass it to the plugin as --candy. The deps
+        # were transcribed from the three legacy pkg/* files (arch PKGBUILD, fedora
+        # spec, debian control), removed with the nFPM cutover; the section is now the
+        # single source — charly/packaging_test.go asserts it parses and every entry
+        # is a plain package name. The charly binary is installed from the published
+        # per-distro package repos (charly-{alpine,arch,fedora,ubuntu,debian,openwrt})
+        # via the distro: repo: + package: entries above — the same repos the
+        # generate-packages plugin (sdk/packagekit) builds from this section.
+        packaging:
+            name: charly
+            description: The OpenCharly CLI — the open infrastructure compiler for you and your agents.
+            maintainer: Andreas Trawoeger <atrawog@opencharly.ai>
+            homepage: https://github.com/opencharly/charly
+            license: MIT
+            section: admin
+            variants:
+                default:
+                    description: The seven everyday welded command plugins.
+                    plugins:
+                        - plugin-secrets
+                        - plugin-feature
+                        - plugin-vm
+                        - plugin-doctor
+                        - plugin-clean
+                        - plugin-settings
+                        - plugin-candy
+                full:
+                    description: All nine welded command plugins.
+                    plugins:
+                        - plugin-secrets
+                        - plugin-udev
+                        - plugin-preempt
+                        - plugin-feature
+                        - plugin-vm
+                        - plugin-doctor
+                        - plugin-clean
+                        - plugin-settings
+                        - plugin-candy
+                minimal:
+                    description: The doctor/clean/settings core.
+                    plugins:
+                        - plugin-doctor
+                        - plugin-clean
+                        - plugin-settings
+            formats:
+                archlinux:
+                    depends:
+                        - glibc
+                        - podman
+                        - gocryptfs
+                        - fuse3
+                        - openssh
+                        - util-linux
+                        - skopeo
+                        - qemu-full
+                        - qemu-img
+                        - virtiofsd
+                        - libvirt
+                        - libarchive
+                        - iproute2
+                        - tmux
+                        - fuse-overlayfs
+                        - slirp4netns
+                        # the nerdctl engine stack (plan/nerdctl-integration.md Phase 5)
+                        - nerdctl
+                        - cni-plugins
+                        - rootlesskit
+                        - buildkit
+                        - libisoburn
+                        - cdrtools
+                        - edk2-ovmf
+                        - dnsmasq
+                        - swtpm
+                        - gnupg
+                        - pinentry
+                    optdepends:
+                        tailscale: deploy-time tunnels (the tailscale-up candy installs it when a deploy opts in)
+                        docker: alternative container engine — only needed for engine.run=docker (podman is the default)
+                        cloudflared-bin: Cloudflare tunnels (AUR)
+                        gvisor-tap-vsock: podman-machine networking — provides /usr/lib/podman/gvproxy (AUR)
+                        nvidia-utils: nvidia-smi GPU detection + nvidia-ctk CDI generation (GPU targets only)
+                        kubectl: Kubernetes deploys + charly eval k8s probes (kind:k8s targets only)
+                        android-tools: "host adb for the remote `target: android` package-download install path"
+                        libsecret: secret-tool CLI + pinentry-qt Secret Service passphrase auto-retrieval; the bundled plugin-secrets credential store uses the pure-Go go-keyring D-Bus client
+                        dmidecode: SMBIOS inspection inside guests when debugging VM key-injection
+                        openbsd-netcat: remote virt-manager/virt-viewer SPICE console over qemu+ssh (charly eval spice connects directly without it)
+                rpm:
+                    depends:
+                        - glibc
+                        - podman
+                        - gocryptfs
+                        - fuse3
+                        - fuse-overlayfs
+                        - slirp4netns
+                        - openssh-clients
+                        - openssh-server
+                        - util-linux
+                        - skopeo
+                        - qemu-system-x86
+                        - qemu-img
+                        - virtiofsd
+                        - libvirt
+                        - libvirt-client
+                        - bsdtar
+                        - iproute
+                        - xorriso
+                        - genisoimage
+                        - edk2-ovmf
+                        - dnsmasq
+                        - swtpm
+                        - gnupg2
+                        - pinentry
+                    suggests:
+                        - tailscale
+                        - docker
+                        - cloudflared
+                        - gvisor-tap-vsock
+                        - xorg-x11-drv-nvidia-cuda
+                        - kubernetes-client
+                deb:
+                    depends:
+                        - podman
+                        - gocryptfs
+                        - fuse3
+                        - fuse-overlayfs
+                        - slirp4netns
+                        - openssh-client
+                        - openssh-server
+                        - util-linux
+                        - skopeo
+                        - qemu-system-x86
+                        - qemu-utils
+                        - virtiofsd
+                        - libvirt-daemon-system
+                        - libvirt-clients
+                        - libarchive-tools
+                        - iproute2
+                        - xorriso
+                        - genisoimage
+                        - ovmf
+                        - dnsmasq-base
+                        - swtpm
+                        - gnupg
+                        - pinentry-curses
+                    suggests:
+                        - docker.io
+                        - cloudflared
+                        - gvisor-tap-vsock
+                        - nvidia-driver
+                        - kubectl
+                apk:
+                    depends:
+                        - podman
+                        - gocryptfs
+                        - fuse3
+                        - fuse-overlayfs
+                        - slirp4netns
+                        - openssh
+                        - util-linux
+                        - skopeo
+                        - qemu-system-x86_64
+                        - qemu-img
+                        - virtiofsd
+                        - libvirt
+                        - libvirt-client
+                        - libarchive-tools
+                        - iproute2
+                        - xorriso
+                        - ovmf
+                        - dnsmasq
+                        - swtpm
+                        - gnupg
+                        - pinentry
+                    suggests:
+                        - tailscale
+                ipk:
+                    # OpenWrt's repos lack the mandatory charly deps (podman/qemu/
+                    # libvirt/…), so the .ipk carries an empty depends list — the
+                    # package installs, but full functionality needs the host's tooling.
+                    depends: []
+                msix:
+                    # Deferred: charly has no Windows binary (core uses syscall.Exec —
+                    # Linux-only), so no .msix can be built. Kept so the plugin's msix
+                    # format path has a metadata entry to parse.
+                    depends: []
+        plan:
+            - check: charly version prints a CalVer build stamp on stdout
+              exit_status: 0
+              stdout:
+                - matches: "[0-9]{4}\\.[0-9]+"
+              command: charly version
+            - check: the gocryptfs encrypted-storage binary (gocryptfs candy) is installed
+              file:
+                file: /usr/bin/gocryptfs
+                exists: true
+            - check: the socat console-relay binary (socat candy) is installed
+              file:
+                file: /usr/bin/socat
+                exists: true
+            - check: the libvirt virsh client (virtualization candy) is installed
+              file:
+                file: /usr/bin/virsh
+                exists: true
+            - check: the qemu system emulator (virtualization candy) is installed
+              file:
+                file: /usr/bin/qemu-system-x86_64
+                exists: true
+            - check: charly doctor runs and emits its Summary line
+              exit_status: 0
+              command: charly doctor 2>&1 | grep -q "Summary:"
+            - check: command=command -v charly
+              id: charly-binary
+              exit_status: 0
+              stdout:
+                # Path-agnostic: the package installs to /usr/bin/charly, but on a
+                # usr-merged distro (Arch/CachyOS: /usr/sbin -> bin, /usr/sbin ahead
+                # of /usr/bin in PATH) `command -v` reports it via /usr/sbin — the
+                # SAME inode. Accept any /usr[/local]/{bin,sbin}/charly so the probe
+                # passes regardless of which PATH alias resolved it (RE2: no $ anchor,
+                # which wouldn't match the trailing newline).
+                - matches: "/usr/(local/)?s?bin/charly"
+              command: command -v charly
+
+charly-skill:
+    skill:
+        name: charly
+        family: tools
+        owner: charly
+        description: |-
+            OpenCharly CLI (charly) binary installed into container/VM images for in-container use.
+            Use when working with charly binary deployment inside containers, in-container charly CLI usage, or the full charly toolchain (charly binary + virtualization + gocryptfs + socat).
