@@ -110,6 +110,7 @@ var goHooks = map[string]func(*yaml.Node) bool{
 	"remapGitSubmodulesMode":  remapGitSubmodulesMode,  // `git-submodules: {mode: bump}` → `{mode: ff}` direct-child remap (reshape_git_submodules_mode.go)
 	"stripDeployVolumePath":   stripDeployVolumePath,   // deploy volume placement `path:` removal (reshape_deploy_volume_path.go)
 	"reshapePublishEndpoints": reshapePublishEndpoints, // candy port: → provide.endpoint; vm ssh.port/port_auto + resolved_port dropped (reshape_publish_endpoints.go)
+	"reshapePackagingVariant": reshapePackagingVariant, // packaging variants/plugins/formats.depends/default_variant → depend + variant{plugin} (reshape_packaging_variant.go)
 }
 
 // migrationTable is the validated, declaration-ordered step list, loaded once at
