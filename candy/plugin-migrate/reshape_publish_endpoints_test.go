@@ -124,3 +124,57 @@ func TestHostStepsReachTheLocalDocument(t *testing.T) {
 		}
 	}
 }
+
+// TestVmPortForwardsToEndpoints proves the retired vm network.port_forwards rewrite: a TEMPLATE's
+// forwards move onto every vm deployment in the document made from it (a template carries no
+// provide/publish), a deployment's own forwards are rewritten in place, the pinned host port is
+// kept, an emptied network: is removed, an authored endpoint wins, and a second pass is a no-op.
+// distro-cachyos's cachyos-vm (port_forwards: ["18765:18765"], four deployments from it) is the
+// shape that kept charly's project from loading.
+func TestVmPortForwardsToEndpoints(t *testing.T) {
+	src := `cachyos-vm:
+  vm:
+    source: {kind: cloud_image, url: http://x}
+    network:
+      port_forwards: ["18765:18765"]
+check-mcp-vm:
+  vm:
+    from: cachyos-vm
+    disposable: true
+check-other-vm:
+  vm:
+    from: cachyos-vm
+    provide: {endpoint: {port-18765: {port: 18765, protocol: mcp}}}
+own-vm:
+  vm:
+    from: some-template
+    network:
+      mode: user
+      port_forwards: ["auto:6443"]
+`
+	doc := parseDoc(t, src)
+	if !reshapePublishEndpoints(doc) {
+		t.Fatal("first pass reported no change")
+	}
+	out := renderDoc(t, doc)
+	for _, want := range []string{
+		"port-18765: {port: 18765}",                // a deployment from the template: endpoint + publication
+		"port-18765: {port: 18765, protocol: mcp}", // an authored endpoint wins
+		"port-6443: {port: 6443}",                  // a deployment's own forward, in place
+		"port-6443: {port: auto}",
+		"mode: user", // a network: that keeps other keys stays
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "port_forwards") {
+		t.Errorf("a retired port_forwards survived:\n%s", out)
+	}
+	if strings.Count(out, "network:") != 1 {
+		t.Errorf("the template's emptied network: must be removed (only own-vm keeps one):\n%s", out)
+	}
+	if reshapePublishEndpoints(doc) {
+		t.Errorf("second pass changed the document:\n%s", renderDoc(t, doc))
+	}
+}
