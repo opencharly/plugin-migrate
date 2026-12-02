@@ -33,7 +33,134 @@ func reshapePublishEndpoints(doc *yaml.Node) bool {
 	if root.Kind == yaml.DocumentNode && len(root.Content) > 0 {
 		root = root.Content[0]
 	}
-	return reshapePublishEndpointsRec(root)
+	changed := vmPortForwardsToEndpoints(root)
+	if reshapePublishEndpointsRec(root) {
+		changed = true
+	}
+	return changed
+}
+
+// vmPortForwardsToEndpoints rewrites the retired vm `network.port_forwards: ["<host>:<guest>"]`.
+// A forwarded guest port is an endpoint the deployment provides and publishes (D-PUB-1, D-CAP-3),
+// and only a deployment carries provide/publish (a template is not a deployment). So:
+//   - a vm DEPLOYMENT body (it has `from:`) gains, per forward, `provide.endpoint.port-<guest>`
+//     and `publish.port-<guest>` (the host port kept, `auto` kept, a bare guest port derived);
+//   - a vm TEMPLATE's forwards move onto every vm deployment in this document made `from:` that
+//     template, then leave the template. A deployment of it in ANOTHER document (a namespaced
+//     `from: ns.<template>`) cannot be seen from here; its author declares the endpoint there.
+//
+// The `port-<n>` name is the one the candy migration gives, so every half of the cutover agrees,
+// and an authored endpoint or publication of that name wins. An emptied `network:` is removed.
+func vmPortForwardsToEndpoints(root *yaml.Node) bool {
+	if root == nil || root.Kind != yaml.MappingNode {
+		return false
+	}
+	type vmNode struct {
+		name string
+		body *yaml.Node
+	}
+	var vms []vmNode
+	for i := 0; i+1 < len(root.Content); i += 2 {
+		node := root.Content[i+1]
+		if node.Kind != yaml.MappingNode {
+			continue
+		}
+		if body := mappingValue(node, "vm"); body != nil && body.Kind == yaml.MappingNode {
+			vms = append(vms, vmNode{name: root.Content[i].Value, body: body})
+		}
+	}
+	changed := false
+	templateForwards := map[string][]*yaml.Node{}
+	for _, v := range vms {
+		fwds := takePortForwards(v.body)
+		if fwds == nil {
+			continue
+		}
+		changed = true
+		if mappingValue(v.body, "from") != nil {
+			addPublishedEndpoints(v.body, fwds)
+		} else {
+			templateForwards[v.name] = fwds
+		}
+	}
+	for _, v := range vms {
+		from := mappingValue(v.body, "from")
+		if from == nil || from.Kind != yaml.ScalarNode {
+			continue
+		}
+		if fwds, ok := templateForwards[from.Value]; ok {
+			addPublishedEndpoints(v.body, fwds)
+		}
+	}
+	return changed
+}
+
+// takePortForwards removes a vm body's `network.port_forwards` list and returns its entries
+// (nil when absent); a `network:` mapping it empties is removed with it.
+func takePortForwards(body *yaml.Node) []*yaml.Node {
+	network := mappingValue(body, "network")
+	if network == nil || network.Kind != yaml.MappingNode {
+		return nil
+	}
+	list := mappingValue(network, "port_forwards")
+	if list == nil || list.Kind != yaml.SequenceNode {
+		return nil
+	}
+	deleteDirectChildKey(network, "port_forwards")
+	if len(network.Content) == 0 {
+		deleteDirectChildKey(body, "network")
+	}
+	return list.Content
+}
+
+// addPublishedEndpoints adds, per forward, the endpoint the deployment provides and its
+// publication. An entry it cannot read is skipped; an authored entry of the same name wins.
+func addPublishedEndpoints(body *yaml.Node, fwds []*yaml.Node) {
+	readable := false
+	for _, f := range fwds {
+		if _, _, ok := parseDeployPin(f); ok {
+			readable = true
+		}
+	}
+	if !readable {
+		return
+	}
+	provide := ensureMapping(body, "provide")
+	endpoint := ensureMapping(provide, "endpoint")
+	publish := ensureMapping(body, "publish")
+	for _, f := range fwds {
+		host, guest, ok := parseDeployPin(f)
+		if !ok {
+			continue
+		}
+		name := "port-" + strconv.Itoa(guest)
+		if mappingValue(endpoint, name) == nil {
+			ep := &yaml.Node{Kind: yaml.MappingNode, Style: yaml.FlowStyle}
+			ep.Content = append(ep.Content, scalar("port"), &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!int", Value: strconv.Itoa(guest)})
+			endpoint.Content = append(endpoint.Content, scalar(name), ep)
+		}
+		if mappingValue(publish, name) == nil {
+			pub := &yaml.Node{Kind: yaml.MappingNode, Style: yaml.FlowStyle}
+			switch host {
+			case "":
+			case "auto":
+				pub.Content = append(pub.Content, scalar("port"), scalar("auto"))
+			default:
+				pub.Content = append(pub.Content, scalar("port"), &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!int", Value: host})
+			}
+			publish.Content = append(publish.Content, scalar(name), pub)
+		}
+	}
+}
+
+// ensureMapping returns m's mapping child key, creating an empty one when absent.
+func ensureMapping(m *yaml.Node, key string) *yaml.Node {
+	if v := mappingValue(m, key); v != nil && v.Kind == yaml.MappingNode {
+		return v
+	}
+	v := &yaml.Node{Kind: yaml.MappingNode}
+	m.Content = append(m.Content, scalar(key), v)
+	return v
 }
 
 func reshapePublishEndpointsRec(n *yaml.Node) bool {
