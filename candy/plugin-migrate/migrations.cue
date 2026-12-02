@@ -293,4 +293,16 @@ migrations: [
 		// remapEngineRunWord / remapGitSubmodulesMode).
 		apply: "stripDeployVolumePath"
 	},
+	{
+		name: "publish-endpoints"
+		// A BOX'S PORTS ARE ITS ENDPOINTS, PUBLISHED BY NAME (DESIGN D-PUB-1..4, D-CAP-8,
+		// D-DOC-4). A candy's `port:` list becomes `provide.endpoint`; a vm's host-bound
+		// `ssh.port` / `ssh.port_auto` and a deployment's realized `resolved_port` are
+		// dropped (the ssh port is the derived `ssh` publication, and a realized value lives
+		// in state). The candy key `port` is also a check verb's and an endpoint's own
+		// field, so a document-wide op cannot scope it: a Go hook. touches_host: the local
+		// document carries `resolved_port`.
+		touches_host: true
+		apply:        "reshapePublishEndpoints"
+	},
 ]
