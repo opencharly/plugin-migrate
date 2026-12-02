@@ -27,7 +27,7 @@ check-migrate-local:
         disposable: true
         lifecycle: dev
         description: >-
-            Sole proof of the externalized config-schema MIGRATION ENGINE (candy/plugin-migrate, command:migrate — M15). A disposable kind:local deploy on host: local runs `charly migrate` host-side against mktemp fixtures: the host charly resolves command:migrate from the compiled-in registry and Invoke(OpRun) runs the engine in-proc, proving the engine relocation (the universal strip-version-stamp step, idempotency, --dry-run plumbing) end-to-end on a fresh rebuild; the declarative transform ops are covered by the plugin's engine_test.go units, and the aur arm (a box `build: [pac, aur]`, the config the schema now refuses because AUR is a builder — opencharly/sdk#608) is exercised here too, including that it leaves a run step's `build: all` verb and a candy's `distro.<tag>.aur` declaration alone. The last three steps prove the pipeline-lobster leg on the REAL eval-omarchy pipeline entities (testdata/eval-pr-plan.yml): stages→steps, kind:command→run:, skip_when→inverted when:, @stage.out→$stage.json.out, the added description:, the config:/args: consolidation — with @github candy refs and shell vars preserved byte-identical and a second run a no-op. The pin-advance mode rename (`git-submodules: {mode: bump}` → `{mode: ff}`, opencharly/opencharly#1347) is proven PATH-SCOPED here too: the retired word is rewritten only as the direct child of a `git-submodules:` mapping, while an unrelated `tool: {mode: bump}` step keeps its value, and a second run is a no-op. The D-PUB leg is proven the same way: a candy `port:` list becomes `provide.endpoint`, a vm `ssh.port` and a deployment `resolved_port` are dropped, a check step's `port:` verb survives, and a second run is a no-op.
+            Sole proof of the externalized config-schema MIGRATION ENGINE (candy/plugin-migrate, command:migrate — M15). A disposable kind:local deploy on host: local runs `charly migrate` host-side against mktemp fixtures: the host charly resolves command:migrate from the compiled-in registry and Invoke(OpRun) runs the engine in-proc, proving the engine relocation (the universal strip-version-stamp step, idempotency, --dry-run plumbing) end-to-end on a fresh rebuild; the declarative transform ops are covered by the plugin's engine_test.go units, and the aur arm (a box `build: [pac, aur]`, the config the schema now refuses because AUR is a builder — opencharly/sdk#608) is exercised here too, including that it leaves a run step's `build: all` verb and a candy's `distro.<tag>.aur` declaration alone. The last three steps prove the pipeline-lobster leg on the REAL eval-omarchy pipeline entities (testdata/eval-pr-plan.yml): stages→steps, kind:command→run:, skip_when→inverted when:, @stage.out→$stage.json.out, the added description:, the config:/args: consolidation — with @github candy refs and shell vars preserved byte-identical and a second run a no-op. The pin-advance mode rename (`git-submodules: {mode: bump}` → `{mode: ff}`, opencharly/opencharly#1347) is proven PATH-SCOPED here too: the retired word is rewritten only as the direct child of a `git-submodules:` mapping, while an unrelated `tool: {mode: bump}` step keeps its value, and a second run is a no-op. The local document is proven too: a deployment's port pin becomes a publish entry and a volume placement drops its retired path in an isolated overlay. The D-PUB leg is proven the same way: a candy `port:` list becomes `provide.endpoint`, a vm `ssh.port` and a deployment `resolved_port` are dropped, a check step's `port:` verb survives, and a second run is a no-op.
         plan:
             - check: charly migrate strips a retired top-level version stamp from a project AND its candy manifest (exit 0, "applied strip-version-stamp")
               id: migrate-strips-version-stamp
@@ -145,6 +145,32 @@ check-migrate-local:
                 - runtime
               command:
                 command: 'd=$(mktemp -d); printf "discover:\n    - path: candy\n      recursive: true\ngit-submodules:\n    mode: bump\n" > "$d/charly.yml"; ${CHARLY_BIN} migrate --dir "$d" --project-only >/dev/null 2>&1; ${CHARLY_BIN} migrate --dir "$d" --project-only; rc=$?; rm -rf "$d"; exit $rc'
+                in_container: false
+            - check: 'charly migrate carries the LOCAL DOCUMENT across: a deployment port pin becomes a publish entry (port-<container>, pinned host port kept) and a volume placement drops its retired path (the step now touches_host), so an operator overlay that no charly could load loads again (opencharly/plugin-migrate#45); asserted ABSENT before, PRESENT after, a second run a no-op'
+              id: migrate-local-document
+              exit_status: 0
+              context:
+                - runtime
+              command:
+                command: |-
+                  set -eu
+                  d=$(mktemp -d)
+                  mkdir -p "$d/proj" "$d/cfg"
+                  # The bed exports its own per-bed CHARLY_DEPLOY_CONFIG, which outranks CHARLY_CONFIG_HOME; both
+                  # point at this fixture so migrate's host steps rewrite IT, not the bed's config.
+                  printf 'discover:\n    - path: candy\n      recursive: true\n' > "$d/proj/charly.yml"
+                  printf 'comfyui-cdi:\n    pod:\n        image: comfyui\n        port: ["8188:8188"]\n        volume:\n            - name: models\n              type: bind\n              host: /srv/models\n              path: /home/user/models\n' > "$d/cfg/charly.yml"
+                  if grep -q 'publish:' "$d/cfg/charly.yml"; then echo "the fixture already publishes — the step proves nothing" >&2; exit 1; fi
+                  CHARLY_CONFIG_HOME="$d/cfg" CHARLY_DEPLOY_CONFIG="$d/cfg/charly.yml" ${CHARLY_BIN} migrate --dir "$d/proj" > "$d/out" 2>&1 || { cat "$d/out" >&2; exit 1; }
+                  grep -qF 'applied deploy-volume-path-removed' "$d/out" || { echo "the volume-path step did not reach the local document:" >&2; cat "$d/out" >&2; exit 1; }
+                  grep -qF 'applied publish-endpoints' "$d/out" || { echo "the publish step did not reach the local document:" >&2; cat "$d/out" >&2; exit 1; }
+                  grep -qF 'port-8188: {port: 8188}' "$d/cfg/charly.yml" || { echo "the pin did not become a publish entry" >&2; cat "$d/cfg/charly.yml" >&2; exit 1; }
+                  if grep -qE 'port: \[|path: /home/user/models' "$d/cfg/charly.yml"; then echo "a retired field survived" >&2; cat "$d/cfg/charly.yml" >&2; exit 1; fi
+                  grep -qF 'host: /srv/models' "$d/cfg/charly.yml" || { echo "the placement's host was lost" >&2; cat "$d/cfg/charly.yml" >&2; exit 1; }
+                  CHARLY_CONFIG_HOME="$d/cfg" CHARLY_DEPLOY_CONFIG="$d/cfg/charly.yml" ${CHARLY_BIN} migrate --dir "$d/proj" > "$d/out2" 2>&1 || { cat "$d/out2" >&2; exit 1; }
+                  grep -qF 'nothing to migrate' "$d/out2" || { echo "the second run was not a no-op:" >&2; cat "$d/out2" >&2; exit 1; }
+                  rm -rf "$d"
+                  exit 0
                 in_container: false
             - check: 'charly migrate rewrites the retired D-PUB port forms (DESIGN D-PUB-1, D-CAP-8, D-DOC-4): a candy port list becomes provide.endpoint (udp to transport, http to protocol), a vm ssh.port/port_auto and a deployment resolved_port are dropped, while a check step port: verb input and an endpoint own port: survive; asserted ABSENT before the run, PRESENT after, and a second run is a no-op'
               id: migrate-publish-endpoints
