@@ -75,8 +75,13 @@ A step is:
 | `engine-word-containerd` | `remap_scalar` | — | — |
 | `engine-run-word-containerd` | — | `remapEngineRunWord` | `true` |
 | `aur-not-a-build-format` | `remove_list_value` | — | — |
+| `git-submodules-mode-ff` | — | `remapGitSubmodulesMode` | — |
+| `deploy-volume-path-removed` | — | `stripDeployVolumePath` | — |
+| `publish-endpoints` | — | `reshapePublishEndpoints` | `true` |
 
 `compact-node-form` is the schema-compaction cutover: it folds the former named data/step child-node grammar into the compact node form — collections (`env`/`volume`/`port`/`service`/…) inline in the kind value, steps as the ordered `plan:` list (a meaningful former step-node name becomes the step's `id:`), deploy data (`add_candy`/`install_opts`/`vm_state`/…) inline in the substrate node, and every authored step `plugin:`+`plugin_input:` pair rewritten to the `<word>: <input>` verb sugar. Member children (sub-entities under a deployable kind) stay named children. Remote layer caches auto-migrate on fetch (see "Remote-cache auto-migration").
+
+`publish-endpoints` is the D-PUB cutover (DESIGN D-PUB-1..4, D-CAP-8, D-DOC-4): a box's ports are the endpoints its candies provide, published by name. A candy's `port:` list becomes `provide: {endpoint: {port-<n>: {port: <n>}}}` — a `udp:` prefix becomes `transport: udp`, `http:` becomes `protocol: http`, and any other scheme (`tcp:`, `https+insecure:`, …) has no endpoint protocol word, so the endpoint carries the old spelling as a line comment for the author to resolve. A vm's `ssh.port` / `ssh.port_auto` are dropped (the ssh host port is the deployment's derived `ssh` publication), and so is a deployment's realized `resolved_port`, which lives in state. Rename a generated `port-<n>` endpoint to a meaningful name afterwards; checks and `publish:` address endpoints by name.
 
 On top of the table the engine ALWAYS applies one further step, **`strip-version-stamp`** — it is not a table entry, so it needs no author (see "There is no schema version").
 
