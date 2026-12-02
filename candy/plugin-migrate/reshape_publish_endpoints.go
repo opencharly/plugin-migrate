@@ -73,6 +73,9 @@ func reshapePublishEndpointsRec(n *yaml.Node) bool {
 // mapping's `port` / `port_auto`.
 func stripHostBoundPorts(body *yaml.Node) bool {
 	changed := deleteDirectChildKey(body, "resolved_port")
+	if deployPortPinsToPublish(body) {
+		changed = true
+	}
 	if ssh := mappingValue(body, "ssh"); ssh != nil && ssh.Kind == yaml.MappingNode {
 		for _, k := range []string{"port", "port_auto"} {
 			if deleteDirectChildKey(ssh, k) {
@@ -84,6 +87,82 @@ func stripHostBoundPorts(body *yaml.Node) bool {
 		}
 	}
 	return changed
+}
+
+// deployPortPinsToPublish rewrites a deployment's retired `port:` pins into `publish:` entries
+// (D-PUB-1). A pin `"<host>:<container>"` publishes the endpoint `port-<container>` — the name
+// candyPortsToEndpoints gives the candy's port, so the two halves of one cutover agree — at the
+// pinned host port; a bare `<container>` (or `"auto:<container>"`) publishes it with a derived (or
+// `auto`) port. An authored `publish:` entry of the same name wins. A pin it cannot read stays in
+// place, so the closed schema names it at load.
+func deployPortPinsToPublish(body *yaml.Node) bool {
+	list := mappingValue(body, "port")
+	if list == nil || list.Kind != yaml.SequenceNode {
+		return false
+	}
+	type pin struct {
+		name, host string
+	}
+	var pins []pin
+	var keep []*yaml.Node
+	for _, item := range list.Content {
+		host, container, ok := parseDeployPin(item)
+		if !ok {
+			keep = append(keep, item)
+			continue
+		}
+		pins = append(pins, pin{name: "port-" + strconv.Itoa(container), host: host})
+	}
+	if len(pins) == 0 {
+		return false
+	}
+	if len(keep) > 0 {
+		list.Content = keep
+	} else {
+		deleteDirectChildKey(body, "port")
+	}
+	publish := mappingValue(body, "publish")
+	if publish == nil {
+		publish = &yaml.Node{Kind: yaml.MappingNode}
+		body.Content = append(body.Content, scalar("publish"), publish)
+	}
+	for _, p := range pins {
+		if mappingValue(publish, p.name) != nil {
+			continue
+		}
+		def := &yaml.Node{Kind: yaml.MappingNode, Style: yaml.FlowStyle}
+		switch p.host {
+		case "":
+		case "auto":
+			def.Content = append(def.Content, scalar("port"), scalar("auto"))
+		default:
+			def.Content = append(def.Content, scalar("port"), &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!int", Value: p.host})
+		}
+		publish.Content = append(publish.Content, scalar(p.name), def)
+	}
+	return true
+}
+
+// parseDeployPin reads one retired deployment port pin: `<container>`, `"<host>:<container>"` or
+// `"auto:<container>"`. host is "" for a bare container port (a derived publication).
+func parseDeployPin(n *yaml.Node) (host string, container int, ok bool) {
+	if n.Kind != yaml.ScalarNode {
+		return "", 0, false
+	}
+	v := n.Value
+	if i := strings.LastIndex(v, ":"); i >= 0 {
+		host, v = v[:i], v[i+1:]
+		if host != "auto" {
+			if h, err := strconv.Atoi(host); err != nil || h < 1 || h > 65535 {
+				return "", 0, false
+			}
+		}
+	}
+	c, err := strconv.Atoi(v)
+	if err != nil || c < 1 || c > 65535 {
+		return "", 0, false
+	}
+	return host, c, true
 }
 
 // candyPortsToEndpoints rewrites a candy body's `port:` list into `provide.endpoint`.

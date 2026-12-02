@@ -291,7 +291,11 @@ migrations: [
 		// would strip a CANDY's layer path, the authoritative container path this
 		// cutover moves TO — so the exact path is a Go hook's job (same shape as
 		// remapEngineRunWord / remapGitSubmodulesMode).
-		apply: "stripDeployVolumePath"
+		// touches_host: the local document's deploy entries are where a placement lives
+		// (opencharly/opencharly#1390: an operator overlay kept its retired `path:` and stopped
+		// loading, because this step never reached it).
+		touches_host: true
+		apply:        "stripDeployVolumePath"
 	},
 	{
 		name: "publish-endpoints"
