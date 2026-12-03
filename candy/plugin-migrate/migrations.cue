@@ -321,4 +321,61 @@ migrations: [
 		// through the remote-cache auto-migration.
 		apply: "reshapePackagingVariant"
 	},
+	{
+		name: "defaults-to-local-section"
+		// THE BUILD AND OPERATIONS TUNABLES ARE THE MACHINE'S (DESIGN D-DEF-1, D-DOC-2, D-STORE-2,
+		// D-STORE-15, D-STORE-16). The repository-wide `defaults:` block is retired; its jobs,
+		// stage_parallelism(_cap), context_ignore, cache, buildkit, keep_images and keep_check_runs
+		// leave every project document and land in the LOCAL document's `section.build` /
+		// `section.operations` under their new names (concurrency, action_concurrency with 0 → auto,
+		// action_concurrency_limit, context_ignore, cache with gha → ci, daemon, retention.image,
+		// retention.check_run); an authored local value wins. `defaults.readiness` has no home
+		// (opencharly/spec#504) and fails this step loudly. touches_host: the write lands in the
+		// local document, so a remote-cache run (project-only) only drops another repository's
+		// tunables from the cache and never writes this host's. The value moves from one document to
+		// another, so it is a project hook (reshape_defaults_homes.go).
+		touches_host: true
+		apply:        "defaultsToLocalSection"
+	},
+	{
+		name: "defaults-to-default-and-boxes"
+		// A BOX'S OWN FIELDS ARE NEVER DEFAULTED (DESIGN D-DEF-2, D-CANDY-10). `defaults.registry`
+		// becomes the document's `default.image_registry`; every box field the retired resolver
+		// read from `defaults:` is written onto exactly the boxes whose resolved value would
+		// otherwise change (build and distro where the box and its base chain carry none, a tag or
+		// uid only when it is not the fallback, merge wherever absent, builder per key, user always),
+		// and the block is removed. A box in box/x/charly.yml takes its defaults from the root
+		// charly.yml, so it is a project hook (reshape_defaults_homes.go). Project-only: the local
+		// document's own `defaults:` holds tunables alone, which the step above moved.
+		apply: "defaultsToDefaultAndBoxes"
+	},
+	{
+		name: "env-default-to-env-use"
+		// A TEMPLATE'S ENV DEFAULT IS AN ENV USE'S `default` (DESIGN D-DEF-1, spec #EnvUse). A pod
+		// template's `env_default: {K: V}` becomes `env: {K: {default: V}}`; an authored `env:` entry
+		// for the same name wins. The scalar becomes a mapping inside a sibling key, which the
+		// declarative ops cannot express: a Go hook. Project-only: templates live in projects.
+		apply: "envDefaultToEnvUse"
+	},
+	{
+		name: "default-word-retired"
+		// `default` IS NOT A VALUE (DESIGN D-DEF-1: an absent field is its default). A desktop
+		// window's `placement: default` and a Kubernetes storage claim's `class_hint: default` lose
+		// the key, so the compositor places the window and the cluster's default class serves the
+		// claim — what both words meant. touches_host: a deploy's storage can live in the local
+		// document.
+		touches_host: true
+		ops: [
+			{op: "remove_list_value", key: "placement", value: "default"},
+			{op: "remove_list_value", key: "class_hint", value: "default"},
+		]
+	},
+	{
+		name: "git-cache-head-branch"
+		// GIT'S DEFAULT BRANCH IS A REPOSITORY'S HEAD BRANCH (DESIGN D-DEF-1, D-NAME-3). The local
+		// document's git metadata cache renames `cache.git.default_branches` to `head_branch`.
+		// touches_host: the cache lives in the local document only.
+		touches_host: true
+		ops: [{op: "rename_key", from: "default_branches", to: "head_branch"}]
+	},
 ]

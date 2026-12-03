@@ -14,7 +14,7 @@ import (
 
 func runRetire(t *testing.T, in string) (string, bool) {
 	t.Helper()
-	transform, err := buildTransform(migration{Name: "t", Apply: "retireEmptyGroupNode"})
+	transform, err := buildDocTransform(migration{Name: "t", Apply: "retireEmptyGroupNode"})
 	if err != nil {
 		t.Fatalf("buildTransform: %v", err)
 	}
@@ -172,11 +172,11 @@ func TestRetireEmptyGroupNode_LeavesReshapableShapesAlone(t *testing.T) {
 // gives a two-member group its post-cutover primary and retires only what is left
 // barren afterwards.
 func TestRetireEmptyGroupNode_NestedAndInTableOrder(t *testing.T) {
-	unroll, err := buildTransform(migration{Name: "u", Apply: "unrollGroupDeploy"})
+	unroll, err := buildDocTransform(migration{Name: "u", Apply: "unrollGroupDeploy"})
 	if err != nil {
 		t.Fatalf("buildTransform unroll: %v", err)
 	}
-	retire, err := buildTransform(migration{Name: "r", Apply: "retireEmptyGroupNode"})
+	retire, err := buildDocTransform(migration{Name: "r", Apply: "retireEmptyGroupNode"})
 	if err != nil {
 		t.Fatalf("buildTransform retire: %v", err)
 	}

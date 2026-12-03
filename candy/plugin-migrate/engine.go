@@ -111,6 +111,34 @@ var goHooks = map[string]func(*yaml.Node) bool{
 	"stripDeployVolumePath":   stripDeployVolumePath,   // deploy volume placement `path:` removal (reshape_deploy_volume_path.go)
 	"reshapePublishEndpoints": reshapePublishEndpoints, // candy port: → provide.endpoint; vm ssh.port/port_auto + resolved_port dropped (reshape_publish_endpoints.go)
 	"reshapePackagingVariant": reshapePackagingVariant, // packaging variants/plugins/formats.depends/default_variant → depend + variant{plugin} (reshape_packaging_variant.go)
+	"envDefaultToEnvUse":      envDefaultToEnvUse,      // pod template env_default: {K: V} → env: {K: {default: V}} (reshape_env_default.go)
+}
+
+// projectReshape is what a project hook hands the engine: the transform for the project's own
+// documents and the one for the per-host document a touches_host step rewrites. A project-only
+// step leaves host nil.
+type projectReshape struct {
+	project func(*yaml.Node) bool
+	host    func(*yaml.Node) bool
+}
+
+// projectHooks holds the reshapes that cannot be decided one document at a time: they READ the
+// whole project first (every candidate document, and the per-host document when the run has one)
+// and only then rewrite each document. A step names one through `apply:` exactly like a goHooks
+// entry. The hook runs once per step, before any document of that step is written, so its error is
+// the step failing loudly with nothing half-written by it.
+var projectHooks = map[string]func(*MigrateContext) (projectReshape, error){
+	"defaultsToLocalSection":    defaultsToLocalSection,    // defaults: build/operations tunables → the local document's section: (reshape_defaults_homes.go)
+	"defaultsToDefaultAndBoxes": defaultsToDefaultAndBoxes, // defaults: registry → default.image_registry; box fields → each box (reshape_defaults_homes.go)
+}
+
+// hookRegistered reports whether an `apply:` name is a registered hook of either kind.
+func hookRegistered(name string) bool {
+	if _, ok := goHooks[name]; ok {
+		return true
+	}
+	_, ok := projectHooks[name]
+	return ok
 }
 
 // migrationTable is the validated, declaration-ordered step list, loaded once at
@@ -161,8 +189,8 @@ func loadMigrationTable() []migration {
 			panic(fmt.Sprintf("migrations.cue: step %q must set EXACTLY one of `ops:` or `apply:`", raw.Name))
 		}
 		if raw.Apply != "" {
-			if _, ok := goHooks[raw.Apply]; !ok {
-				panic(fmt.Sprintf("migrations.cue: step %q names unknown Go hook %q (register it in goHooks)", raw.Name, raw.Apply))
+			if !hookRegistered(raw.Apply) {
+				panic(fmt.Sprintf("migrations.cue: step %q names unknown Go hook %q (register it in goHooks or projectHooks)", raw.Name, raw.Apply))
 			}
 		}
 		if raw.HostConfig == "" {
@@ -201,16 +229,18 @@ func runMigrations(ctx *MigrateContext, projectOnly bool) (bool, error) {
 
 	var applied []string
 	for _, m := range migrationTable {
-		transform, terr := buildTransform(m)
+		reshape, terr := buildTransform(m, ctx)
 		if terr != nil {
 			return len(applied) > 0, terr
 		}
+		transform := reshape.project
 		files, ferr := runDocMigration(ctx.Dir, ctx.Dir, ctx.DryRun, kit.OpUnifyCandidateFiles, transform, ctx.Out)
 		if ferr != nil {
 			return len(applied) > 0, ferr
 		}
 		hostChanged := false
-		if m.TouchesHost && !projectOnly {
+		if m.TouchesHost && !projectOnly && reshape.host != nil {
+			transform = reshape.host
 			switch m.HostConfig {
 			case "runtime_config":
 				hostChanged, ferr = migrateHostRuntimeConfigDoc(ctx, transform)
@@ -242,18 +272,26 @@ func runMigrations(ctx *MigrateContext, projectOnly bool) (bool, error) {
 	return len(applied) > 0, nil
 }
 
-// buildTransform returns the per-document transform for a step: the generic
-// op-walker for a declarative step, or the named Go hook for an `apply:` step.
-func buildTransform(m migration) (func(*yaml.Node) bool, error) {
+// buildTransform returns a step's transforms: the generic op-walker for a declarative step, the
+// named Go hook for an `apply:` step (the same transform for the project and the per-host
+// document), or what a project hook decides after reading the whole project.
+func buildTransform(m migration, ctx *MigrateContext) (projectReshape, error) {
 	if m.Apply != "" {
-		hook, ok := goHooks[m.Apply]
-		if !ok {
-			return nil, fmt.Errorf("migration %q: unknown Go hook %q", m.Name, m.Apply)
+		if hook, ok := goHooks[m.Apply]; ok {
+			return projectReshape{project: hook, host: hook}, nil
 		}
-		return hook, nil
+		factory, ok := projectHooks[m.Apply]
+		if !ok {
+			return projectReshape{}, fmt.Errorf("migration %q: unknown Go hook %q", m.Name, m.Apply)
+		}
+		r, err := factory(ctx)
+		if err != nil {
+			return projectReshape{}, fmt.Errorf("migration %q: %w", m.Name, err)
+		}
+		return r, nil
 	}
 	ops := m.Ops
-	return func(doc *yaml.Node) bool {
+	walk := func(doc *yaml.Node) bool {
 		root := kit.MappingRoot(doc)
 		if root == nil {
 			return false
@@ -265,7 +303,8 @@ func buildTransform(m migration) (func(*yaml.Node) bool, error) {
 			}
 		}
 		return changed
-	}, nil
+	}
+	return projectReshape{project: walk, host: walk}, nil
 }
 
 // applyOp applies one declarative op to the target mappings selected by its scope /
@@ -823,12 +862,19 @@ func migrateHostRuntimeConfigDoc(ctx *MigrateContext, transform func(*yaml.Node)
 // tree (its path printed to out). A missing/unparseable file is a no-op.
 func rewriteDocFile(root, path string, dryRun bool, transform func(*yaml.Node) bool, out io.Writer) (bool, error) {
 	data, err := os.ReadFile(path)
-	if err != nil {
-		return false, nil
-	}
 	var doc yaml.Node
-	if err := yaml.Unmarshal(data, &doc); err != nil {
+	switch {
+	case os.IsNotExist(err):
+		// A per-host document that does not exist yet is an EMPTY one: a step that moves a value
+		// into it (defaults-to-local-section) must create it, and every other step finds nothing
+		// to change in an empty mapping, so nothing is written for them.
+		doc = yaml.Node{Kind: yaml.DocumentNode, Content: []*yaml.Node{{Kind: yaml.MappingNode}}}
+	case err != nil:
 		return false, nil
+	default:
+		if err := yaml.Unmarshal(data, &doc); err != nil {
+			return false, nil
+		}
 	}
 	if !transform(&doc) {
 		return false, nil
@@ -843,7 +889,12 @@ func rewriteDocFile(root, path string, dryRun bool, transform func(*yaml.Node) b
 	if dryRun {
 		return true, nil
 	}
-	if backup, berr := writeMigrationBackup(root, path, data); berr != nil {
+	if data == nil {
+		// No prior content, so nothing to back up; the document's directory may not exist yet.
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			return false, err
+		}
+	} else if backup, berr := writeMigrationBackup(root, path, data); berr != nil {
 		return false, berr
 	} else if backup != "" && out != nil {
 		_, _ = fmt.Fprintf(out, "backup: %s\n", backup)
