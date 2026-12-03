@@ -159,16 +159,14 @@ func TestPodmanJobsToStageParallelism_KeepsTheOuterKnob(t *testing.T) {
 	}
 }
 
-// TestRunMigrations_RenamesPodmanJobsToStageParallelism: the rename through the REAL
-// driver, on disk — not just the op-walker. A project document authored with the
-// retired keys comes out carrying the new names with their values, the OUTER `jobs:`
-// untouched, and a SECOND full run reports no change (the table's idempotency
-// contract, exercised end to end).
-//
-// project-only is passed deliberately: a unit test must never be able to sweep
-// per-host state, and the key under test is a PROJECT key (the per-host overlay is a
-// RuntimeConfig with no build defaults).
-func TestRunMigrations_RenamesPodmanJobsToStageParallelism(t *testing.T) {
+// TestRunMigrations_PodmanJobsReachTheLocalSection: the retired podman_jobs knobs through the
+// REAL driver, on disk, across the whole chain: podman-jobs-to-stage-parallelism renames them,
+// then defaults-to-local-section moves them out of the project into the local document's
+// `section.build` under their final names (0 → auto). The project keeps no `defaults:`, the
+// OUTER `jobs:` lands as `concurrency`, and a SECOND full run reports no change (the table's
+// idempotency contract, exercised end to end). The local document is a temp file, never the
+// operator's.
+func TestRunMigrations_PodmanJobsReachTheLocalSection(t *testing.T) {
 	dir := t.TempDir()
 	body := "" +
 		"discover: []\n" +
@@ -180,30 +178,26 @@ func TestRunMigrations_RenamesPodmanJobsToStageParallelism(t *testing.T) {
 	if err := os.WriteFile(root, []byte(body), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	local := filepath.Join(t.TempDir(), "config", "charly.yml") // its directory does not exist yet
 	var out bytes.Buffer
-	changed, err := runMigrations(&MigrateContext{Dir: dir, Out: &out}, true)
+	changed, err := runMigrations(&MigrateContext{Dir: dir, HostDeployPath: local, Out: &out}, false)
 	if err != nil {
 		t.Fatalf("runMigrations: %v", err)
 	}
 	if !changed {
-		t.Fatalf("expected the retired keys to be renamed; output: %q", out.String())
+		t.Fatalf("expected the retired keys to move; output: %q", out.String())
 	}
 	after, _ := os.ReadFile(root)
-	got := string(after)
-	if strings.Contains(got, "podman_jobs") {
-		t.Errorf("a retired key survived the real driver:\n%s", got)
+	if got := string(after); strings.Contains(got, "podman_jobs") || strings.Contains(got, "defaults") || strings.Contains(got, "jobs") {
+		t.Errorf("a retired key survived in the project:\n%s", got)
 	}
-	if !strings.Contains(got, "stage_parallelism: 0") || !strings.Contains(got, "stage_parallelism_cap: 8") {
-		t.Errorf("both keys must be renamed with their values:\n%s", got)
-	}
-	if !strings.Contains(got, "jobs: 4") {
-		t.Errorf("the outer jobs: knob was damaged:\n%s", got)
-	}
-	if !strings.Contains(got, "0 = auto") {
-		t.Errorf("the renamed key's inline comment was lost:\n%s", got)
+	section, _ := os.ReadFile(local)
+	want := "section:\n    build:\n        concurrency: 4\n        action_concurrency: auto\n        action_concurrency_limit: 8\n"
+	if string(section) != want {
+		t.Errorf("the local document:\n%s\nwant:\n%s", section, want)
 	}
 	var out2 bytes.Buffer
-	again, err := runMigrations(&MigrateContext{Dir: dir, Out: &out2}, true)
+	again, err := runMigrations(&MigrateContext{Dir: dir, HostDeployPath: local, Out: &out2}, false)
 	if err != nil {
 		t.Fatalf("second runMigrations: %v", err)
 	}
@@ -542,7 +536,7 @@ func TestRunMigrations_NoConfig(t *testing.T) {
 // applyTransform runs a migration's transform over a YAML doc string.
 func applyTransform(t *testing.T, m migration, in string) (out string, changed bool) {
 	t.Helper()
-	transform, err := buildTransform(m)
+	transform, err := buildDocTransform(m)
 	if err != nil {
 		t.Fatalf("buildTransform: %v", err)
 	}
@@ -653,7 +647,7 @@ func TestOpWalker_MoveKey(t *testing.T) {
 // TestBuildTransform_UnknownHook: an `apply:` step naming an unregistered Go hook
 // is a hard error (the escape-hatch fail-fast).
 func TestBuildTransform_UnknownHook(t *testing.T) {
-	if _, err := buildTransform(migration{Name: "t", Apply: "nope"}); err == nil {
+	if _, err := buildDocTransform(migration{Name: "t", Apply: "nope"}); err == nil {
 		t.Fatal("unknown hook accepted; want error")
 	}
 }
@@ -665,7 +659,7 @@ func TestBuildTransform_RegisteredHook(t *testing.T) {
 	called := false
 	goHooks[name] = func(*yaml.Node) bool { called = true; return true }
 	defer delete(goHooks, name)
-	transform, err := buildTransform(migration{Name: "t", Apply: name})
+	transform, err := buildDocTransform(migration{Name: "t", Apply: name})
 	if err != nil {
 		t.Fatalf("buildTransform: %v", err)
 	}
@@ -1049,4 +1043,11 @@ func git(t *testing.T, dir string, args ...string) string {
 		t.Fatalf("git %s: %v\nstderr: %s", strings.Join(args, " "), err, stderr.String())
 	}
 	return stdout.String()
+}
+
+// buildDocTransform is buildTransform's per-document transform for a step that needs no project
+// context (a declarative step or a goHooks entry), so a test drives one document directly.
+func buildDocTransform(m migration) (func(*yaml.Node) bool, error) {
+	r, err := buildTransform(m, &MigrateContext{})
+	return r.project, err
 }

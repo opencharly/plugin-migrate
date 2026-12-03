@@ -21,7 +21,7 @@ var groupKeyRe = regexp.MustCompile(`(?m)^\s*group:\s*$`)
 
 func runUnroll(t *testing.T, in string) (string, bool) {
 	t.Helper()
-	transform, err := buildTransform(migration{Name: "t", Apply: "unrollGroupDeploy"})
+	transform, err := buildDocTransform(migration{Name: "t", Apply: "unrollGroupDeploy"})
 	if err != nil {
 		t.Fatalf("buildTransform: %v", err)
 	}
