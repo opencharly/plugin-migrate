@@ -15,8 +15,8 @@ import "gopkg.in/yaml.v3"
 //	    phase: [live]
 //	    record: {method: session, desktop: true, fps: 4, artifact: "/tmp/pr.cast"}
 //
-// record_name becomes the instrument id (default "recording"); the remaining #RecordWrap
-// value fields pass through into the record verb input (method: session is the session
+// record_name becomes the instrument id (default "recording"); the remaining recording
+// fields pass through into the record verb input (method: session is the session
 // contract) — the word provider decides which of the old knobs still apply.
 //
 // A record: that carries method: is a PLAN-STEP verb sugar (the record verb is a live
