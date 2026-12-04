@@ -44,7 +44,7 @@ adjacent to the migrated files. A versionless project is a no-op (idempotent).
   data), `schema/migrate.cue` + `schema/migration.cue`, and `cmd/serve/main.go`.
 - `charly.yml` — the root project manifest (`discover: candy`) plus the
   `check-migrate-local` disposable R10 bed.
-- `.github/workflows/tag-on-merge.yml` — CalVer tag + `CHANGELOG/` on merge.
+- `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
 
 ## R10 witness
 
