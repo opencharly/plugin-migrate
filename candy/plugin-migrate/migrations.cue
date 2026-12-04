@@ -96,7 +96,7 @@ migrations: [
 		name: "record-field-to-instrument"
 		// the deploy-level whole-run recording wrap `record:` field (the G5 bed-level
 		// recording) is HARVESTED into the instrument: entry of the new capture model
-		// (Cutover A): record_name becomes the instrument id, the #RecordWrap value
+		// (Cutover A): record_name becomes the instrument id, the remaining recording
 		// fields pass through into the record verb input (method: session), and the
 		// runner owns the session lifecycle. A record: carrying method: is a plan-step
 		// verb sugar, never converted. Deploy-node field, never a per-host deploy-overlay
