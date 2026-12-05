@@ -35,6 +35,9 @@ Canonical files:
 - `go build ./...` in `candy/plugin-migrate/` — compile the plugin module.
 - `go test ./...` in `candy/plugin-migrate/` — the plugin's Go tests (the
   declarative transform ops, `engine_test.go`, the schema-serve seam).
+- `gopls check $(go list -f '{{.Dir}}/*.go' ./...)` in `candy/plugin-migrate/` —
+  the analyzer pass (`unusedparams`, `nilness`, …); `go build` and `go test` run
+  no analyzer, so a diagnostic is invisible to this gate without it.
 - `charly box validate` at the repo root — the structural check (the candy +
   `plugin:` block, CUE schema).
 - The merge gate is the **org-wide** `charly/pr-validator` (required check
