@@ -415,7 +415,6 @@ func applyOpToMapping(m *yaml.Node, op migrationOp) bool {
 	return false
 }
 
-// allMappings returns every mapping node in the tree (document root first).
 // parentMappings returns every mapping that is the value of a key named parent, at any depth,
 // so an op can act on a field only where it is a direct child of that parent (a `pull_policy`
 // under `placement:`, a `run` under `engine:`) and never on a same-named field elsewhere.
@@ -431,6 +430,7 @@ func parentMappings(root *yaml.Node, parent string) []*yaml.Node {
 	return out
 }
 
+// allMappings returns every mapping node in the tree (document root first).
 func allMappings(n *yaml.Node) []*yaml.Node {
 	var out []*yaml.Node
 	var rec func(*yaml.Node)

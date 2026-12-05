@@ -385,7 +385,7 @@ migrations: [
 		// `always | if_missing | never`, each word's `native` row holding Kubernetes' own name. An
 		// authored `pull_policy: Always | IfNotPresent | Never` directly under `placement:` becomes
 		// the word. Only that parent is rewritten: a kubevirt `source.pull_policy` and a firecracker
-		// runner's `image_pull_policy` keep their own words (opencharly/plugin-substrate#66).
+		// runner's `image_pull_policy` keep their own word sets, Kubernetes' native names.
 		// touches_host: the local document's `default: {placement: …}` carries one too.
 		touches_host: true
 		ops: [
