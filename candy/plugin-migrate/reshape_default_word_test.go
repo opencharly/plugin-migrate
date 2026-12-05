@@ -5,9 +5,9 @@ import (
 	"testing"
 )
 
-// TestDefaultWordRetired: `default` is not a value. `placement: default` and `class_hint: default`
-// lose the key — in the project and in the local document — while every other placement (a
-// window's `float`, libvirt's numatune `auto`) stays.
+// TestDefaultWordRetired: `default` is not a value. `placement: default` loses the key — in the
+// project and in the local document — while every other placement (a window's `float`, libvirt's
+// numatune `auto`) stays.
 func TestDefaultWordRetired(t *testing.T) {
 	dir := writeProject(t, map[string]string{"charly.yml": "" +
 		"term:\n" +
@@ -22,13 +22,6 @@ func TestDefaultWordRetired(t *testing.T) {
 		"            window:\n" +
 		"                placement: float\n"})
 	local := writeOverlay(t, ""+
-		"app:\n"+
-		"    kubernetes:\n"+
-		"        storage:\n"+
-		"            - name: data\n"+
-		"              class_hint: default\n"+
-		"            - name: fast\n"+
-		"              class_hint: fast\n"+
 		"vm:\n"+
 		"    vm:\n"+
 		"        libvirt:\n"+
@@ -48,18 +41,42 @@ func TestDefaultWordRetired(t *testing.T) {
 		"            window:\n"+
 		"                placement: float\n")
 	assertFile(t, local, ""+
-		"app:\n"+
-		"    kubernetes:\n"+
-		"        storage:\n"+
-		"            - name: data\n"+
-		"            - name: fast\n"+
-		"              class_hint: fast\n"+
 		"vm:\n"+
 		"    vm:\n"+
 		"        libvirt:\n"+
 		"            numatune:\n"+
 		"                memory:\n"+
 		"                    placement: auto\n")
+}
+
+// TestClassHintRetired: a storage claim's class_hint loses the key in the project and the local
+// document, while the claim's other fields stay.
+func TestClassHintRetired(t *testing.T) {
+	dir := writeProject(t, map[string]string{"charly.yml": "" +
+		"app:\n" +
+		"    kubernetes:\n" +
+		"        storage:\n" +
+		"            - name: data\n" +
+		"              class_hint: fast\n" +
+		"              size: 20Gi\n"})
+	local := writeOverlay(t, ""+
+		"app:\n"+
+		"    kubernetes:\n"+
+		"        storage:\n"+
+		"            - name: logs\n"+
+		"              class_hint: cheap\n")
+	migrateTwice(t, dir, local)
+	assertFile(t, filepath.Join(dir, "charly.yml"), ""+
+		"app:\n"+
+		"    kubernetes:\n"+
+		"        storage:\n"+
+		"            - name: data\n"+
+		"              size: 20Gi\n")
+	assertFile(t, local, ""+
+		"app:\n"+
+		"    kubernetes:\n"+
+		"        storage:\n"+
+		"            - name: logs\n")
 }
 
 // TestGitCacheHeadBranch: the local document's git cache names git's default branch for what it
