@@ -44,7 +44,7 @@ A step is:
 |---|---|---|
 | `rename_key` | `{from, to, scope?="any", under_kind?}` | rename a mapping key `from` → `to` |
 | `delete_key` | `{key, scope?="any", under_kind?}` | drop a mapping key |
-| `remap_scalar` | `{key, from, to, under_kind?}` | rewrite a scalar VALUE `from` → `to` at `key` |
+| `remap_scalar` | `{key, from, to, under_kind?, parent?}` | rewrite a scalar VALUE `from` → `to` at `key`; with `parent`, only where `key` is a direct child of a `parent:` mapping |
 | `move_key` | `{key, from_parent, to_parent, under_kind?}` | relocate a key between parent mappings |
 | `remove_list_value` | `{key, value, under_kind?}` | drop every occurrence of the scalar `value` from the list at `key`; a list the removal empties (or a bare `key: <value>`) loses the key, so the field falls back to its default |
 
@@ -73,9 +73,9 @@ A step is:
 | `retire-empty-group-node` | — | `retireEmptyGroupNode` | `true` |
 | `podman-jobs-to-stage-parallelism` | 2 × `rename_key` | — | — |
 | `engine-word-containerd` | `remap_scalar` | — | — |
-| `engine-run-word-containerd` | — | `remapEngineRunWord` | `true` |
+| `engine-run-word-containerd` | `remap_scalar` (`parent: engine`) | — | `true` |
 | `aur-not-a-build-format` | `remove_list_value` | — | — |
-| `git-submodules-mode-ff` | — | `remapGitSubmodulesMode` | — |
+| `git-submodules-mode-ff` | `remap_scalar` (`parent: git-submodules`) | — | — |
 | `deploy-volume-path-removed` | — | `stripDeployVolumePath` | `true` |
 | `publish-endpoints` | — | `reshapePublishEndpoints` | `true` |
 | `packaging-variant-shape` | — | `reshapePackagingVariant` | — |
@@ -84,6 +84,7 @@ A step is:
 | `env-default-to-env-use` | — | `envDefaultToEnvUse` | — |
 | `default-word-retired` | 2 × `remove_list_value` | — | `true` |
 | `git-cache-head-branch` | `rename_key` | — | `true` |
+| `placement-pull-policy-words` | 3 × `remap_scalar` (`parent: placement`) | — | `true` |
 
 `compact-node-form` is the schema-compaction cutover: it folds the former named data/step child-node grammar into the compact node form — collections (`env`/`volume`/`port`/`service`/…) inline in the kind value, steps as the ordered `plan:` list (a meaningful former step-node name becomes the step's `id:`), deploy data (`add_candy`/`install_opts`/`vm_state`/…) inline in the substrate node, and every authored step `plugin:`+`plugin_input:` pair rewritten to the `<word>: <input>` verb sugar. Member children (sub-entities under a deployable kind) stay named children. Remote layer caches auto-migrate on fetch (see "Remote-cache auto-migration").
 
@@ -93,7 +94,7 @@ A step is:
 
 The two `defaults-*` steps retire the repository-wide `defaults:` block (DESIGN D-DEF-1, D-DEF-2, D-CANDY-10, D-STORE-15, D-STORE-16, D-DOC-2). `defaults-to-local-section` moves the build and operations tunables out of every project document into the LOCAL document's `section:` — `jobs` → `build.concurrency`, `stage_parallelism` → `build.action_concurrency` (`0` → `auto`), `stage_parallelism_cap` → `build.action_concurrency_limit`, `context_ignore` → `build.context_ignore`, `cache` → `build.cache` (`gha` → `ci`), `buildkit` → `build.daemon`, `keep_images` / `keep_check_runs` → `operations.retention.image` / `.check_run` — and an authored local value wins. `defaults-to-default-and-boxes` turns `registry` into the document's `default.image_registry` and writes each box field onto exactly the boxes whose resolved value would otherwise change: it replays the retired resolution (box → base chain → defaults → fallback) against the new one (box → base chain → fallback). So `build` and `distro` land where a box and its base chain carry none (on a base box once, which its children inherit), a `tag`, `uid`, `gid`, `user_policy` or `platform` equal to the fallback is dropped, `merge` lands wherever absent, `builder` lands per key where no distro-keyed map, root-local base or own map supplies it, and `user` always lands (an authored user keeps `user_policy: auto` from adopting the distro's base user). A box on an imported namespace takes no `build`/`distro`: its own repository migrates its base. A `charly.yml` with its own `defaults:` below the project root (a scratch fixture project) rules the boxes below it. The steps refuse loudly, naming the field, when no honest home exists: `defaults.readiness` (no DESIGN home yet, opencharly/spec#504), a retention of `0`, an unknown key, two documents disagreeing, an entity named `default` (the word is the document directive now), or a builder that depends on a distro this project cannot see.
 
-`env-default-to-env-use` folds a pod template's `env_default: {K: V}` into `env: {K: {default: V}}` (an authored `env:` entry wins); `default-word-retired` drops `placement: default` and `class_hint: default` (the absent field is the default); `git-cache-head-branch` renames the local document's `cache.git.default_branches` to `head_branch` (D-NAME-3).
+`env-default-to-env-use` folds a pod template's `env_default: {K: V}` into `env: {K: {default: V}}` (an authored `env:` entry wins); `default-word-retired` drops `placement: default` and `class_hint: default` (the absent field is the default); `git-cache-head-branch` renames the local document's `cache.git.default_branches` to `head_branch` (D-NAME-3); `placement-pull-policy-words` rewrites a `pull_policy` directly under `placement:` from Kubernetes' own name to the contract's word (`Always` → `always`, `IfNotPresent` → `if_missing`, `Never` → `never`, D-NAME-3), leaving a kubevirt source's and a firecracker runner's pull policy as they are.
 
 **A project hook** (`projectHooks` in `engine.go`) is the `apply:` hook for a reshape that cannot be decided one document at a time: it reads the whole project (and the local document) first, then hands the engine one transform for the project documents and one for the local document. It runs once per step before that step writes anything, so its error fails the step with nothing half-written by it.
 
@@ -125,8 +126,6 @@ There is no version gate to trip. Compatibility has ONE mechanism — the **CLOS
 **This section is maintenance the charly project performs on its OWN schema.** Nothing in it is a step a charly user runs — the user-facing surface is the single command `charly migrate`, unchanged. It is recorded here because this skill owns the migration table.
 
 The declarative engine's payoff: the common case needs **zero new Go**. Append ONE entry to **`candy/plugin-migrate/migrations.cue`**, expressing the transform as an `ops:` list (`rename_key` / `delete_key` / `remap_scalar` / `move_key` / `remove_list_value`). Because the table is order-driven and version-free, there is no CalVer to bump and no cross-repo sequence — the entry IS the whole change, and it is idempotent by contract. A **structural reshape the five ops can't express** additionally registers ONE `goHooks` entry (a Go function named by the step's `apply:` field). Ship the entry in the same change that alters the schema, and update the repo's own versioned YAML.
-
-The operator command never changes — it stays `charly migrate`.
 
 **The validated schema is CUE-single-source.** The `@go()`-annotated `spec/schema/*.cue` defs are the sole source for the Go param structs (generated into `spec/spec` by `charly task cue-gen`); a wire-key change is a CUE edit first, then `charly task cue-gen`, then — only if it breaks existing on-disk configs — a migration-table entry here. A pure codegen refactor that leaves every authored wire key untouched needs NO migration entry. See the `/charly-internals:go` recipe "How to change the charly.yml schema (CUE is the single source of truth)".
 

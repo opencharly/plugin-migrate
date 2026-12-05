@@ -9,11 +9,11 @@ import "gopkg.in/yaml.v3"
 // PLACES the declared volume (`volume: {name, type, host}`). `spec.#DeployVolume` therefore
 // no longer carries `path`, and an authored local `path:` is a closed-schema load failure.
 //
-// WHY A HOOK, NOT A DECLARATIVE OP. The op vocabulary has no parent-path predicate:
-// `delete_key path` at scope `any` would strip a CANDY's layer `path:` — the authoritative
-// container path this cutover moves TO — and any other unrelated `path:` field (a candy
-// extract, a task). The exact path is this hook's job, the same reason
-// `remapEngineRunWord` and `remapGitSubmodulesMode` exist.
+// WHY A HOOK, NOT A DECLARATIVE OP. `delete_key path` at scope `any` would strip a CANDY's
+// layer `path:` — the authoritative container path this cutover moves TO — and any other
+// unrelated `path:` field (a candy extract, a task). An op's `parent` selector reaches the
+// direct children of one named parent mapping; this path is the items of a `volume:` LIST
+// under any of four substrate keys, which no op selects. The exact path is this hook's job.
 //
 // SCOPE, EXACTLY: a deploy-substrate key (`pod:`/`vm:`/`local:`/`kubernetes:`) whose value
 // is a MAPPING, and the DIRECT child `volume:` list of that body; each list item loses its
