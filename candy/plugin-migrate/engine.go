@@ -87,6 +87,7 @@ type migrationOp struct {
 	UnderKind  string `json:"under_kind"`
 	FromParent string `json:"from_parent"`
 	ToParent   string `json:"to_parent"`
+	Parent     string `json:"parent"`
 	Value      string `json:"value"`
 }
 
@@ -106,8 +107,6 @@ var goHooks = map[string]func(*yaml.Node) bool{
 	"rekeyLegacyVMOverlay":    rekeyLegacyVMOverlay,    // per-host overlay legacy vm:<identity> deploy keys → drop-on-twin / hard-error (reshape_rekey_vm_overlay.go)
 	"reshapePipelineLobster":  reshapePipelineLobster,  // legacy kind:pipeline stages: grammar → lobster steps:/verb-sugar grammar (reshape_pipeline_lobster.go)
 	"retireEmptyGroupNode":    retireEmptyGroupNode,    // barren `group:` node with nothing to promote → retired (reshape_retire_empty_group.go)
-	"remapEngineRunWord":      remapEngineRunWord,      // host `engine: {run: nerdctl}` → `{run: containerd}` direct-child remap (reshape_engine_word.go)
-	"remapGitSubmodulesMode":  remapGitSubmodulesMode,  // `git-submodules: {mode: bump}` → `{mode: ff}` direct-child remap (reshape_git_submodules_mode.go)
 	"stripDeployVolumePath":   stripDeployVolumePath,   // deploy volume placement `path:` removal (reshape_deploy_volume_path.go)
 	"reshapePublishEndpoints": reshapePublishEndpoints, // candy port: → provide.endpoint; vm ssh.port/port_auto + resolved_port dropped (reshape_publish_endpoints.go)
 	"reshapePackagingVariant": reshapePackagingVariant, // packaging variants/plugins/formats.depends/default_variant → depend + variant{plugin} (reshape_packaging_variant.go)
@@ -325,6 +324,9 @@ func applyOp(root *yaml.Node, op migrationOp) bool {
 //   - scope root: the document root mapping only;
 //   - scope any (default): every mapping in the tree.
 func opTargetMappings(root *yaml.Node, op migrationOp) []*yaml.Node {
+	if op.Parent != "" {
+		return parentMappings(root, op.Parent)
+	}
 	if op.UnderKind != "" {
 		var out []*yaml.Node
 		var rec func(n *yaml.Node, inside bool)
@@ -413,6 +415,21 @@ func applyOpToMapping(m *yaml.Node, op migrationOp) bool {
 	return false
 }
 
+// parentMappings returns every mapping that is the value of a key named parent, at any depth,
+// so an op can act on a field only where it is a direct child of that parent (a `pull_policy`
+// under `placement:`, a `run` under `engine:`) and never on a same-named field elsewhere.
+func parentMappings(root *yaml.Node, parent string) []*yaml.Node {
+	var out []*yaml.Node
+	for _, m := range allMappings(root) {
+		for i := 0; i+1 < len(m.Content); i += 2 {
+			if m.Content[i].Value == parent && m.Content[i+1].Kind == yaml.MappingNode {
+				out = append(out, m.Content[i+1])
+			}
+		}
+	}
+	return out
+}
+
 // allMappings returns every mapping node in the tree (document root first).
 func allMappings(n *yaml.Node) []*yaml.Node {
 	var out []*yaml.Node
@@ -447,8 +464,7 @@ func mappingHasKey(m *yaml.Node, key string) bool {
 
 // remapScalarDirectChild rewrites the scalar VALUE of a DIRECT child key from → to on
 // mapping m, returning whether it changed anything. It is the ONE implementation of the
-// declarative `remap_scalar` arm, shared with the apply: hooks that need the same
-// transform at a path the op vocabulary cannot express (remapEngineRunWord). Only the
+// declarative `remap_scalar` arm; an op's `parent` selects which mappings it runs on. Only the
 // immediate mapping is inspected; nested mappings are never descended. Idempotent: after
 // one run the value is `to`, so a second pass does nothing.
 func remapScalarDirectChild(m *yaml.Node, key, from, to string) bool {

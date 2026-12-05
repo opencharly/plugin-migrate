@@ -245,15 +245,15 @@ migrations: [
 		// (~/.config/charly/charly.yml, spec.DeployConfig — it has no engine field), so
 		// this step selects that surface with host_config: "runtime_config". Its authored
 		// shape is a MAPPING — `engine: {run: nerdctl, rootful: …}` (hostenv.EngineConfig)
-		// — and the op vocabulary has NO parent-path predicate: remap_scalar can key on
-		// `run` but cannot require it to sit under `engine:`, and a document-wide
-		// `run: nerdctl` remap would rewrite an unrelated scalar. So the exact nested path
-		// is a Go reshaper hook (reshape_engine_word.go). touches_host so full mode sweeps
-		// it and remote-cache auto-migration skips it (host state is never the cache's to
-		// mutate).
+		// — so the remap names its parent: only a `run:` that is a direct child of an
+		// `engine:` mapping is rewritten, never an unrelated scalar spelling the old word.
+		// touches_host so full mode sweeps it and remote-cache auto-migration skips it
+		// (host state is never the cache's to mutate).
 		touches_host: true
 		host_config:  "runtime_config"
-		apply:        "remapEngineRunWord"
+		ops: [
+			{op: "remap_scalar", parent: "engine", key: "run", from: "nerdctl", to: "containerd"},
+		]
 	},
 	{
 		name: "aur-not-a-build-format"
@@ -273,12 +273,13 @@ migrations: [
 		name: "git-submodules-mode-ff"
 		// THE PIN ADVANCE'S MODE `bump` → `ff` (opencharly/opencharly#1347,
 		// opencharly/plugin-task#69). The verb now only fast-forwards and the retired word
-		// is refused by its schema. The rewrite is PATH-SCOPED to a `mode:` that is a
-		// DIRECT child of a `git-submodules:` mapping: a declarative remap_scalar cannot
-		// require that parent, and a document-wide `mode: bump` remap would rewrite an
-		// unrelated scalar that happens to spell the retired word. Tasks are project-level,
-		// so there is no touches_host half.
-		apply: "remapGitSubmodulesMode"
+		// is refused by its schema. The rewrite names its parent: only a `mode:` that is a
+		// DIRECT child of a `git-submodules:` mapping is rewritten, never an unrelated scalar
+		// that happens to spell the retired word. Tasks are project-level, so there is no
+		// touches_host half.
+		ops: [
+			{op: "remap_scalar", parent: "git-submodules", key: "mode", from: "bump", to: "ff"},
+		]
 	},
 	{
 		name: "deploy-volume-path-removed"
@@ -286,11 +287,11 @@ migrations: [
 		// volume-sharing cutover): a volume's path is the LAYER's (`volume: {path,
 		// sharing}`, D-VOL-1), and the local `volume:` entry only places a declared
 		// volume (`type` + `host`). spec.#DeployVolume dropped `path`, so an authored
-		// local path: is a closed-schema load failure and must be dropped here. The op
-		// vocabulary has no parent-path predicate — a document-wide `delete_key path`
-		// would strip a CANDY's layer path, the authoritative container path this
-		// cutover moves TO — so the exact path is a Go hook's job (same shape as
-		// remapEngineRunWord / remapGitSubmodulesMode).
+		// local path: is a closed-schema load failure and must be dropped here. A
+		// document-wide `delete_key path` would strip a CANDY's layer path, the
+		// authoritative container path this cutover moves TO, and an op's `parent` reaches
+		// one named parent's direct children, not the items of a `volume:` list under four
+		// substrate keys — so the exact path is a Go hook's job.
 		// touches_host: the local document's deploy entries are where a placement lives
 		// (opencharly/opencharly#1390: an operator overlay kept its retired `path:` and stopped
 		// loading, because this step never reached it).
@@ -377,5 +378,20 @@ migrations: [
 		// touches_host: the cache lives in the local document only.
 		touches_host: true
 		ops: [{op: "rename_key", from: "default_branches", to: "head_branch"}]
+	},
+	{
+		name: "placement-pull-policy-words"
+		// A PLACEMENT'S PULL POLICY IS A CONTRACT WORD (DESIGN D-NAME-2/3, spec `_pullPolicy`):
+		// `always | if_missing | never`, each word's `native` row holding Kubernetes' own name. An
+		// authored `pull_policy: Always | IfNotPresent | Never` directly under `placement:` becomes
+		// the word. Only that parent is rewritten: a kubevirt `source.pull_policy` and a firecracker
+		// runner's `image_pull_policy` keep their own word sets, Kubernetes' native names.
+		// touches_host: the local document's `default: {placement: …}` carries one too.
+		touches_host: true
+		ops: [
+			{op: "remap_scalar", parent: "placement", key: "pull_policy", from: "Always", to: "always"},
+			{op: "remap_scalar", parent: "placement", key: "pull_policy", from: "IfNotPresent", to: "if_missing"},
+			{op: "remap_scalar", parent: "placement", key: "pull_policy", from: "Never", to: "never"},
+		]
 	},
 ]

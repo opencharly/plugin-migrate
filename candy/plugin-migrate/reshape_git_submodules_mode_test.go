@@ -13,9 +13,9 @@ import (
 //
 // The `git-submodules` verb's advance mode `bump` became `ff` and the old word is
 // refused by the plugin's schema. The reshape is PATH-SCOPED: only a `mode:` that is a
-// DIRECT child of a `git-submodules:` mapping is rewritten, because a document-wide
-// `mode: bump` remap would rewrite an unrelated scalar that happens to spell it — the
-// reason this is an apply: hook and not a declarative remap_scalar.
+// DIRECT child of a `git-submodules:` mapping is rewritten (the step's remap_scalar names
+// `parent: git-submodules`), because a document-wide `mode: bump` remap would rewrite an
+// unrelated scalar that happens to spell it.
 //
 // Both tests run the FULL engine (every table step, in order), so they also prove the
 // step is idempotent in the real chain.

@@ -17,10 +17,9 @@ import (
 //   - PROJECT: `engine:` is a SCALAR #EngineName on #Deploy/#Candy/#Kindcluster, so one
 //     declarative remap_scalar (engine: nerdctl → containerd) covers every occurrence.
 //   - HOST: the per-host runtime config (~/.config/charly/config.yml) authors `engine:`
-//     as a MAPPING (`engine: {run: nerdctl}`), and the op vocabulary has no parent-path
-//     predicate — remap_scalar keyed on `run` would rewrite ANY unrelated
-//     `run: nerdctl` scalar — so this surface needs the apply: hook
-//     `remapEngineRunWord` with touches_host and host_config: "runtime_config".
+//     as a MAPPING (`engine: {run: nerdctl}`), so its remap_scalar names its parent
+//     (`parent: engine`, key `run`): an unrelated `run: nerdctl` scalar is never
+//     rewritten. The step is touches_host with host_config: "runtime_config".
 //
 // Both tests run the FULL engine (every table step, in order), so they also prove the
 // step is idempotent in the real chain.
@@ -233,8 +232,8 @@ func TestRunMigrations_HostConfigSelectsOneSurface(t *testing.T) {
 
 // TestMigrationTable_EngineWordContainerd pins the two table entries and their ORDER:
 // the declarative PROJECT step first (a scalar remap, NOT touches_host — it must run in
-// remote-cache auto-migration too), then the HOST mapping step (a touches_host apply:
-// hook). The hook must be registered; the project step must carry no hook.
+// remote-cache auto-migration too), then the HOST mapping step (a touches_host remap_scalar
+// scoped to the `engine:` parent). Neither carries an apply: hook.
 func TestMigrationTable_EngineWordContainerd(t *testing.T) {
 	project := findMigration(t, "engine-word-containerd")
 	if project.TouchesHost {
@@ -261,11 +260,11 @@ func TestMigrationTable_EngineWordContainerd(t *testing.T) {
 	if host.HostConfig != "runtime_config" {
 		t.Errorf("the host engine word lives in the runtime config, got host_config=%q", host.HostConfig)
 	}
-	if host.Apply != "remapEngineRunWord" || len(host.Ops) != 0 {
-		t.Errorf("unexpected host entry: %+v", host)
+	if host.Apply != "" || len(host.Ops) != 1 {
+		t.Fatalf("unexpected host entry: %+v", host)
 	}
-	if _, ok := goHooks[host.Apply]; !ok {
-		t.Errorf("hook %q is not registered in goHooks", host.Apply)
+	if hop := host.Ops[0]; hop.Op != "remap_scalar" || hop.Parent != "engine" || hop.Key != "run" || hop.From != "nerdctl" || hop.To != "containerd" {
+		t.Errorf("unexpected host op: %+v", hop)
 	}
 
 	projectIdx, hostIdx := -1, -1
@@ -288,11 +287,12 @@ func TestMigrationTable_EngineWordContainerd(t *testing.T) {
 	}
 }
 
-// TestRemapEngineRunWord_MappingOnly pins the hook's EXACT scope: a direct `run:` child
+// TestRemapEngineRunWord_MappingOnly pins the host step's EXACT scope: a direct `run:` child
 // of an `engine:` mapping is rewritten, while an identical `run: nerdctl` scalar NOT
-// under `engine:` survives (the false positive a document-wide remap_scalar on `run`
-// would introduce — the reason this is a hook).
+// under `engine:` survives (the false positive a remap_scalar on `run` without its
+// `parent` would introduce).
 func TestRemapEngineRunWord_MappingOnly(t *testing.T) {
+	host := findMigration(t, "engine-run-word-containerd")
 	in := "" +
 		"engine:\n" +
 		"    run: nerdctl\n" +
@@ -300,9 +300,9 @@ func TestRemapEngineRunWord_MappingOnly(t *testing.T) {
 		"pipeline:\n" +
 		"    steps:\n" +
 		"        - run: nerdctl\n"
-	out, changed := applyTransformToYAML(t, remapEngineRunWord, in)
+	out, changed := applyTransform(t, host, in)
 	if !changed {
-		t.Fatal("remapEngineRunWord reported no change")
+		t.Fatal("the host step reported no change")
 	}
 	var got map[string]any
 	if err := yaml.Unmarshal([]byte(out), &got); err != nil {
@@ -320,13 +320,13 @@ func TestRemapEngineRunWord_MappingOnly(t *testing.T) {
 		t.Errorf("an unrelated run: nerdctl was rewritten: %v", steps[0])
 	}
 
-	// Idempotent, and the hook OWNS ONLY the mapping form: the project scalar is the
-	// declarative step's job, never the hook's.
-	if _, again := applyTransformToYAML(t, remapEngineRunWord, out); again {
+	// Idempotent, and the host step OWNS ONLY the mapping form: the project scalar is the
+	// project step's job.
+	if _, again := applyTransform(t, host, out); again {
 		t.Error("second pass changed an already-migrated document")
 	}
-	scalarOut, scalarChanged := applyTransformToYAML(t, remapEngineRunWord, "engine: nerdctl\n")
+	scalarOut, scalarChanged := applyTransform(t, host, "engine: nerdctl\n")
 	if scalarChanged || !strings.Contains(scalarOut, "engine: nerdctl") {
-		t.Errorf("the hook must not touch the scalar project form (remap_scalar owns it): %q", scalarOut)
+		t.Errorf("the host step must not touch the scalar project form (the project step owns it): %q", scalarOut)
 	}
 }

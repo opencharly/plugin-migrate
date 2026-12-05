@@ -41,8 +41,10 @@
 // Delete a mapping key/value pair.
 #DeleteKey: close({op: "delete_key", key: string, scope: #Scope | *"any", under_kind?: string}) @go(-)
 
-// Remap a scalar value under a key (e.g. target: host -> target: local).
-#RemapScalar: close({op: "remap_scalar", key: string, from: string, to: string, under_kind?: string}) @go(-)
+// Remap a scalar value under a key (e.g. target: host -> target: local). With `parent`, only a
+// key that is a direct child of a mapping under a `parent:` key is remapped (`pull_policy` under
+// `placement:`), so a same-named field elsewhere is left alone.
+#RemapScalar: close({op: "remap_scalar", key: string, from: string, to: string, under_kind?: string, parent?: string}) @go(-)
 
 // Remove a scalar value from a key's list (e.g. `aur` from a box's `build:` list). A list the
 // removal empties, or a key whose scalar value is exactly `value`, loses the key entirely, so the
