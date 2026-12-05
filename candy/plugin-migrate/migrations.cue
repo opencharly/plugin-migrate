@@ -368,11 +368,10 @@ migrations: [
 	},
 	{
 		name: "class-hint-retired"
-		// A STORAGE CLAIM HAS NO CLASS HINT (opencharly/spec#512). A cluster storage claim's
-		// `class_hint` (fast/cheap/encrypted) selected the tiers the storage-class cutover deleted;
-		// the provisioner is the workload's `placement.storage`, else the cluster's `storage.name`.
-		// An authored key is dropped, so a document that carried one still migrates. touches_host:
-		// a deploy's storage can live in the local document.
+		// A STORAGE CLAIM HAS NO CLASS HINT (DESIGN.cue #Placement.storage / #ClusterStorage): the
+		// provisioner is the workload's `placement.storage`, else the cluster's `storage.name`. An
+		// authored key is dropped, so a document that carried one still migrates. touches_host: a
+		// deploy's storage can live in the local document.
 		touches_host: true
 		ops: [{op: "delete_key", key: "class_hint", scope: "any"}]
 	},
