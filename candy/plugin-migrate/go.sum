@@ -75,6 +75,8 @@ github.com/opencharly/sdk v0.2026337.1320 h1:g92tQYQiSbcgR+7pZXGEAhnlT7fM6CXleSD
 github.com/opencharly/sdk v0.2026337.1320/go.mod h1:q0PS45RIcFTxBdPHixue/ZQ7ee7G0+zDUjQeBbrO588=
 github.com/opencharly/spec v0.2026337.1301 h1:JlxDxCwl6//B3nh6PwkCqI7L7BKqGV+TiXnxFeLD5vY=
 github.com/opencharly/spec v0.2026337.1301/go.mod h1:VrjzjP2glMbDwP4JNm50OV0MraHFZnFKTl+bVlouoso=
+github.com/opencharly/spec v0.2026339.1403 h1:v3CbdUbjWuedeuD6vFm0iuvpqr4S45HfMhFyytn34cE=
+github.com/opencharly/spec v0.2026339.1403/go.mod h1:VrjzjP2glMbDwP4JNm50OV0MraHFZnFKTl+bVlouoso=
 github.com/opencontainers/go-digest v1.0.0 h1:apOUWs51W5PlhuyGyz9FCeeBIOUDA/6nW8Oi/yOhh5U=
 github.com/opencontainers/go-digest v1.0.0/go.mod h1:0JzlMkj0TRzQZfJkVvzbP0HBR3IKzErnv2BNG4W4MAM=
 github.com/opencontainers/image-spec v1.1.1 h1:y0fUlFfIZhPF1W537XOLg0/fcx6zcHCJwooC2xJA040=

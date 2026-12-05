@@ -361,15 +361,20 @@ migrations: [
 	{
 		name: "default-word-retired"
 		// `default` IS NOT A VALUE (DESIGN D-DEF-1: an absent field is its default). A desktop
-		// window's `placement: default` and a Kubernetes storage claim's `class_hint: default` lose
-		// the key, so the compositor places the window and the cluster's default class serves the
-		// claim — what both words meant. touches_host: a deploy's storage can live in the local
-		// document.
+		// window's `placement: default` loses the key, so the compositor places the window — what
+		// the word meant. touches_host: a deploy's placement can live in the local document.
 		touches_host: true
-		ops: [
-			{op: "remove_list_value", key: "placement", value: "default"},
-			{op: "remove_list_value", key: "class_hint", value: "default"},
-		]
+		ops: [{op: "remove_list_value", key: "placement", value: "default"}]
+	},
+	{
+		name: "class-hint-retired"
+		// A STORAGE CLAIM HAS NO CLASS HINT (opencharly/spec#512). A cluster storage claim's
+		// `class_hint` (fast/cheap/encrypted) selected the tiers the storage-class cutover deleted;
+		// the provisioner is the workload's `placement.storage`, else the cluster's `storage.name`.
+		// An authored key is dropped, so a document that carried one still migrates. touches_host:
+		// a deploy's storage can live in the local document.
+		touches_host: true
+		ops: [{op: "delete_key", key: "class_hint", scope: "any"}]
 	},
 	{
 		name: "git-cache-head-branch"
