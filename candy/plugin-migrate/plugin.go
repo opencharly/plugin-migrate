@@ -26,8 +26,6 @@ import (
 //go:embed schema/migrate.cue
 var schemaFS embed.FS
 
-const calver = "2026.186.0100"
-
 // NewProvider returns the migrate command provider (the in-proc OpRun dispatch surface the
 // host's `charly migrate` + refs.go auto-migration invoke).
 func NewProvider() pb.ProviderServer { return &provider{} }
@@ -36,7 +34,7 @@ func NewProvider() pb.ProviderServer { return &provider{} }
 // via sdk.NewMeta. The engine-internal migration TABLE schema (schema/migration.cue) is embedded
 // separately by engine.go and is NOT the Describe schema — it pins the SDK-owned #CanonCalVer.
 func NewMeta() pb.PluginMetaServer {
-	return sdk.NewMeta(calver,
+	return sdk.NewMeta(
 		[]sdk.ProvidedCapability{{Class: "command", Word: "migrate"}},
 		schemaFS)
 }
