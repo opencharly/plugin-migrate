@@ -110,6 +110,7 @@ var goHooks = map[string]func(*yaml.Node) bool{
 	"stripDeployVolumePath":   stripDeployVolumePath,   // deploy volume placement `path:` removal (reshape_deploy_volume_path.go)
 	"reshapePublishEndpoints": reshapePublishEndpoints, // candy port: → provide.endpoint; vm ssh.port/port_auto + resolved_port dropped (reshape_publish_endpoints.go)
 	"reshapePackagingVariant": reshapePackagingVariant, // packaging variants/plugins/formats.depends/default_variant → depend + variant{plugin} (reshape_packaging_variant.go)
+	"reshapeCandyVolumeMount": reshapeCandyVolumeMount, // candy volume: [{name,path,sharing}] → mount: {name: {path}}; shared → default mount name (reshape_candy_volume_mount.go)
 	"envDefaultToEnvUse":      envDefaultToEnvUse,      // pod template env_default: {K: V} → env: {K: {default: V}} (reshape_env_default.go)
 }
 
