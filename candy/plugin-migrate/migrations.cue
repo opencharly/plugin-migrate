@@ -398,4 +398,16 @@ migrations: [
 			{op: "remap_scalar", parent: "placement", key: "pull_policy", from: "Never", to: "never"},
 		]
 	},
+	{
+		name: "candy-volume-to-mount"
+		// A CANDY DECLARES MOUNT POINTS, NOT VOLUMES (DESIGN D-VOL-1, D-VOL-2, D-SCH-7). A candy's
+		// `volume:` list of `{name, path, sharing}` becomes its `mount:` map keyed by the name, each
+		// entry its guest `path` (`$HOME/…` written `~/…`); `sharing: shared` becomes the candy's
+		// default mount naming a top-level volume of the same name, and any other sharing is
+		// dropped. A deployment's own `volume:` list is not a candy's, so only the direct child of
+		// a `candy:` body is rewritten: a Go hook. Project-only: the local document declares no
+		// candy. This step is what lets a PINNED pre-cutover candy load through the remote-cache
+		// auto-migration.
+		apply: "reshapeCandyVolumeMount"
+	},
 ]
