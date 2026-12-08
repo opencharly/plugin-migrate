@@ -322,3 +322,46 @@ check-migrate-local:
               command:
                 command: 'd=$(mktemp -d); cp candy/plugin-migrate/testdata/eval-pr-plan.yml "$d/charly.yml"; ${CHARLY_BIN} migrate --dir "$d" --project-only --dry-run; rc=$?; grep -q "stages:" "$d/charly.yml" || rc=1; grep -q "skip_when" "$d/charly.yml" || rc=1; grep -q "kind: command" "$d/charly.yml" || rc=1; rm -rf "$d"; exit $rc'
                 in_container: false
+            - check: 'charly migrate writes publish: {default: {}} on a pod deployment with no publish source, leaves an authored publish: alone, and a second run is a no-op (D-DEF-6, D-PUB-1)'
+              id: migrate-publish-entry-default
+              exit_status: 0
+              context:
+                - runtime
+              command:
+                command: |-
+                  set -eu
+                  d=$(mktemp -d)
+                  cat > "$d/charly.yml" <<'YAML'
+                  pagecandy:
+                    candy:
+                      description: a fixture layer that provides the page endpoint
+                      distro:
+                        fedora:
+                          package: [coreutils]
+                      provide:
+                        endpoint:
+                          page: {port: 8080, protocol: http}
+                  box:
+                    candy:
+                      description: the fixture box composing the page endpoint
+                      base: quay.io/fedora/fedora:43
+                      candy: [pagecandy]
+                  web:
+                    pod:
+                      image: box
+                  explicit:
+                    pod:
+                      image: box
+                      publish:
+                        page: {port: 8080}
+                  YAML
+                  ${CHARLY_BIN} migrate --dir "$d" --project-only > "$d/out" 2>&1 || { cat "$d/out" >&2; exit 1; }
+                  grep -qF 'applied publish-entry-default' "$d/out" || { echo "the publish-entry-default step did not fire:" >&2; cat "$d/out" >&2; exit 1; }
+                  test "$(grep -cF 'default: {}' "$d/charly.yml")" = "1" || { echo "the deployment did not gain exactly one publish.default:" >&2; cat "$d/charly.yml" >&2; exit 1; }
+                  test "$(grep -cF 'page: {port: 8080}' "$d/charly.yml")" = "1" || { echo "the authored publish was lost or duplicated:" >&2; cat "$d/charly.yml" >&2; exit 1; }
+                  grep -qF 'page: {port: 8080, protocol: http}' "$d/charly.yml" || { echo "the provided endpoint was lost:" >&2; cat "$d/charly.yml" >&2; exit 1; }
+                  ${CHARLY_BIN} migrate --dir "$d" --project-only > "$d/out2" 2>&1 || { cat "$d/out2" >&2; exit 1; }
+                  grep -qF 'nothing to migrate' "$d/out2" || { echo "the second run was not a no-op:" >&2; cat "$d/out2" >&2; exit 1; }
+                  rm -rf "$d"
+                  exit 0
+                in_container: false

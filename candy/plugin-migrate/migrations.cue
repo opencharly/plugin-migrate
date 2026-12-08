@@ -410,4 +410,19 @@ migrations: [
 		// auto-migration.
 		apply: "reshapeCandyVolumeMount"
 	},
+	{
+		name: "publish-entry-default"
+		// A DEPLOYMENT PUBLISHES THE ENTRIES IN ITS RESOLVED `publish:` MAP. The explicit form of
+		// "publish every provided endpoint" is the entry default `publish: {default: {}}`
+		// (D-DEF-6, D-PUB-1), which charly's linker expands over the declared endpoints. This step
+		// writes that default ON EACH pod/vm DEPLOYMENT that has no publish source of its own: no
+		// `publish:`, no `port:` pin, and no `default.publish` on the document, its same-document
+		// origin box, its base chain, or the candies it composes. It is per deployment, not on the
+		// box's `default:`: the condition is the deployment's own resolved map being empty, and a
+		// box default would also expand over a sibling that authored explicit entries
+		// (over-publishing it). A Go hook: the per-deployment conditional and the composition walk
+		// are structural. Project-only: the authored `publish:` is in the project, and the per-host
+		// overlay's entries are charly-written state.
+		apply: "writePublishEntryDefault"
+	},
 ]
