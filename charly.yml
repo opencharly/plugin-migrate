@@ -322,7 +322,7 @@ check-migrate-local:
               command:
                 command: 'd=$(mktemp -d); cp candy/plugin-migrate/testdata/eval-pr-plan.yml "$d/charly.yml"; ${CHARLY_BIN} migrate --dir "$d" --project-only --dry-run; rc=$?; grep -q "stages:" "$d/charly.yml" || rc=1; grep -q "skip_when" "$d/charly.yml" || rc=1; grep -q "kind: command" "$d/charly.yml" || rc=1; rm -rf "$d"; exit $rc'
                 in_container: false
-            - check: 'charly migrate writes publish: {default: {}} on a pod deployment that relied on the retired publish-all, leaves an authored publish: alone, and a second run is a no-op (D-DEF-6, D-PUB-1, opencharly/plugin-deploy-pod#136)'
+            - check: 'charly migrate writes publish: {default: {}} on a pod deployment with no publish source, leaves an authored publish: alone, and a second run is a no-op (D-DEF-6, D-PUB-1)'
               id: migrate-publish-entry-default
               exit_status: 0
               context:

@@ -112,7 +112,7 @@ var goHooks = map[string]func(*yaml.Node) bool{
 	"reshapePackagingVariant":  reshapePackagingVariant,  // packaging variants/plugins/formats.depends/default_variant → depend + variant{plugin} (reshape_packaging_variant.go)
 	"reshapeCandyVolumeMount":  reshapeCandyVolumeMount,  // candy volume: [{name,path,sharing}] → mount: {name: {path}}; shared → default mount name (reshape_candy_volume_mount.go)
 	"envDefaultToEnvUse":       envDefaultToEnvUse,       // pod template env_default: {K: V} → env: {K: {default: V}} (reshape_env_default.go)
-	"writePublishEntryDefault": writePublishEntryDefault, // D-DEF-6 entry default on a pod/vm deployment that relied on the retired publish-all (reshape_publish_entry_default.go)
+	"writePublishEntryDefault": writePublishEntryDefault, // D-DEF-6 entry default on a pod/vm deployment with no publish source of its own (reshape_publish_entry_default.go)
 }
 
 // projectReshape is what a project hook hands the engine: the transform for the project's own

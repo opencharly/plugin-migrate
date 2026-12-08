@@ -6,42 +6,41 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// reshape_publish_entry_default.go — the D-DEF-6 entry-default reshape (DESIGN D-DEF-6,
-// D-PUB-1; opencharly/plugin-deploy-pod#136).
+// reshape_publish_entry_default.go — the D-DEF-6 entry-default reshape (DESIGN D-DEF-6, D-PUB-1).
 //
-// The retired sdk interim published EVERY endpoint a deployment's box provided when the
-// deployment authored no `publish:` (and no --publish). DESIGN's explicit form for that
-// behavior is the entry default `publish: {default: {}}`, which charly's linker expands over
-// the declared endpoints before a plugin sees the node (D-DEF-6). This hook writes that
-// default on every pod/vm deployment that relied on the interim:
+// A deployment publishes the entries in its resolved `publish:` map. The explicit form of
+// "publish every provided endpoint" is the entry default `publish: {default: {}}`, which
+// charly's linker expands over the declared endpoints before a plugin sees the node
+// (D-DEF-6). This hook writes that default on each pod/vm deployment that has no publish
+// source of its own:
 //
-//   - it has no `publish:` of its own — an authored map is the author's intent, and the
-//     interim never fired for it;
-//   - it has no `port:` pin — the retired spelling `publish-endpoints` rewrites into
+//   - it has no `publish:` of its own — an authored map is the author's intent, and an empty
+//     resolved map publishes nothing;
+//   - it has no `port:` pin — the `publish-endpoints` step rewrites a `port:` pin into
 //     `publish` entries earlier in the table; a leftover pin is an explicit intent, never
 //     publish-all;
 //   - neither its document's `default:` nor its same-document origin (the box, its base
-//     chain, and the candies it composes) supplies `default.publish` — any such step made
-//     the deployment's resolved map non-empty, so the interim never fired.
+//     chain, and the candies it composes) supplies `default.publish` — any such step makes
+//     the deployment's resolved map non-empty, so the entry default is already supplied.
 //
-// The default is written ON THE DEPLOYMENT, not on the box's `default:`. The retired rule's
-// precondition was the DEPLOYMENT's own resolved publish map being empty; a box default
-// applies to every deployment of the box, and the D-DEF-6 expansion would add the declared
-// endpoints to a sibling that authored explicit entries (over-publishing it). A box default
-// remains the right authoring choice for a box whose deployments all publish everything; the
-// migration preserves each deployment's pre-cutover behavior instead.
+// The default is written ON THE DEPLOYMENT, not on the box's `default:`. The condition is
+// the DEPLOYMENT's own resolved publish map being empty; a box default applies to every
+// deployment of the box, and the D-DEF-6 expansion would add the declared endpoints to a
+// sibling that authored explicit entries (over-publishing it). A box default remains the
+// right authoring choice for a box whose deployments all publish everything; the migration
+// preserves each deployment's resolved map instead.
 //
 // Only the `pod` and `vm` kinds are visited: they are the sdk `deploykit.DeploymentPublish`
-// consumers the interim lived in, and a vm TEMPLATE (`source:`, no from/image) is not a
-// deployment. Project-only: the authored `publish:` is in the project, and the per-host
-// overlay's entries are charly-written state.
+// consumers, and a vm TEMPLATE (`source:`, no from/image) is not a deployment. Project-only:
+// the authored `publish:` is in the project, and the per-host overlay's entries are
+// charly-written state.
 func writePublishEntryDefault(doc *yaml.Node) bool {
 	root := docRoot(doc)
 	if root == nil || root.Kind != yaml.MappingNode {
 		return false
 	}
-	// A document-level `default: {publish: …}` is already a step of the chain: it made every
-	// deployment's resolved map non-empty, so none of them relied on the interim.
+	// A document-level `default: {publish: …}` is already a step of the chain: it makes every
+	// deployment's resolved map non-empty, so the entry default is already supplied.
 	if d := mappingValue(root, "default"); d != nil && d.Kind == yaml.MappingNode && mappingValue(d, "publish") != nil {
 		return false
 	}

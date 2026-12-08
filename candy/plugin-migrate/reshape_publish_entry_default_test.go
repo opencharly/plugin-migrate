@@ -6,11 +6,11 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// TestWritePublishEntryDefault proves the D-DEF-6 reshape: a pod or vm deployment that relied on
-// the retired publish-all (no publish:, no port: pin, no default.publish anywhere in its visible
-// chain) gains `publish: {default: {}}`; an authored publish, a port pin, a box/template without a
-// publish, and a box or document default that already supplies publish are left alone; a
-// non-pod/vm deployment kind is not visited; and a second pass is a no-op.
+// TestWritePublishEntryDefault proves the D-DEF-6 reshape: a pod or vm deployment with no
+// publish source of its own (no publish:, no port: pin, no default.publish anywhere in its
+// visible chain) gains `publish: {default: {}}`; an authored publish, a port pin, a
+// box/template without a publish, and a box or document default that already supplies publish
+// are left alone; a non-pod/vm deployment kind is not visited; and a second pass is a no-op.
 func TestWritePublishEntryDefault(t *testing.T) {
 	src := `default:
   image_registry: ghcr.io/opencharly
@@ -64,7 +64,7 @@ k8s-all:
 	}
 	for _, tc := range []struct{ name, kind string }{
 		{"explicit", "pod"},       // an authored publish map wins
-		{"pinned", "pod"},         // a retired port pin is an explicit intent
+		{"pinned", "pod"},         // a port: pin is an explicit intent
 		{"boxdefault", "pod"},     // the origin box's default.publish already supplies the map
 		{"k8s-all", "kubernetes"}, // pod/vm are the only sdk DeploymentPublish consumers
 	} {
@@ -81,8 +81,8 @@ k8s-all:
 }
 
 // TestWritePublishEntryDefault_DocumentDefaultSuppliesPublish: a document-level
-// `default: {publish: …}` made every deployment's resolved map non-empty, so no deployment
-// relied on the interim and none is rewritten.
+// `default: {publish: …}` makes every deployment's resolved map non-empty, so no deployment
+// needs the entry default and none is rewritten.
 func TestWritePublishEntryDefault_DocumentDefaultSuppliesPublish(t *testing.T) {
 	src := `default:
   publish:
