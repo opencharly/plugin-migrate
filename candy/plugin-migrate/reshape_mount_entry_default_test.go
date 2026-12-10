@@ -34,6 +34,19 @@ plain:
 declared:
   pod:
     image: app
+instance:
+  pod:
+    from: declared
+parentbox:
+  candy:
+    base: quay.io/fedora/fedora:43
+    candy: [cached]
+childbox:
+  candy:
+    from: parentbox
+childboxpod:
+  pod:
+    image: childbox
 named:
   pod:
     image: app
@@ -63,10 +76,15 @@ appwithdefault:
 		t.Fatal("first pass reported no change")
 	}
 	post := reparse(t, doc)
-	for _, name := range []string{"declared", "named"} {
+	for _, name := range []string{"declared", "named", "childboxpod"} {
 		if !mountEntryDefault(post, name, "pod") {
 			t.Errorf("%s gained no mount.default: %s", name, renderDoc(t, post))
 		}
+	}
+	// An instance of a deployment inherits its origin's map: the origin is written once and the
+	// instance needs no default of its own.
+	if mountEntryDefault(post, "instance", "pod") {
+		t.Errorf("instance gained a mount.default of its own; it inherits declared's: %s", renderDoc(t, post))
 	}
 	for _, name := range []string{"own-default", "nodirective", "boxdefault"} {
 		if mappingValue(mappingValue(post, name), "pod") == nil {
