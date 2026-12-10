@@ -425,4 +425,19 @@ migrations: [
 		// overlay's entries are charly-written state.
 		apply: "writePublishEntryDefault"
 	},
+	{
+		name: "mount-entry-default"
+		// A DEPLOYMENT MOUNTS THE VOLUMES IN ITS RESOLVED `mount:` MAP. The explicit form of
+		// "mount every declared mount point" is the entry default `mount: {default: {}}`
+		// (D-DEF-6, D-VOL-2), which charly's linker expands over the mount points the composed
+		// candies declare (D-VOL-1). This step writes that default ON EACH pod/vm DEPLOYMENT whose
+		// composed box chain declares at least one mount point and whose mount map carries no
+		// entry default from any step: its own `mount.default`, the document's `default.mount`,
+		// or a same-document origin's `candy.default.mount`. It is per deployment, not on the
+		// box's `default:`: a box default would also expand over a sibling that names its own
+		// entries. A Go hook: the per-deployment conditional and the composition walk are
+		// structural. Project-only: the authored `mount:` is in the project, and the per-host
+		// overlay's entries are charly-written state.
+		apply: "writeMountEntryDefault"
+	},
 ]
