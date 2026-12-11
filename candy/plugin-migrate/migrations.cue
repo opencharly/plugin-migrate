@@ -398,4 +398,46 @@ migrations: [
 			{op: "remap_scalar", parent: "placement", key: "pull_policy", from: "Never", to: "never"},
 		]
 	},
+	{
+		name: "candy-volume-to-mount"
+		// A CANDY DECLARES MOUNT POINTS, NOT VOLUMES (DESIGN D-VOL-1, D-VOL-2, D-SCH-7). A candy's
+		// `volume:` list of `{name, path, sharing}` becomes its `mount:` map keyed by the name, each
+		// entry its guest `path` (`$HOME/…` written `~/…`); `sharing: shared` becomes the candy's
+		// default mount naming a top-level volume of the same name, and any other sharing is
+		// dropped. A deployment's own `volume:` list is not a candy's, so only the direct child of
+		// a `candy:` body is rewritten: a Go hook. Project-only: the local document declares no
+		// candy. This step is what lets a PINNED pre-cutover candy load through the remote-cache
+		// auto-migration.
+		apply: "reshapeCandyVolumeMount"
+	},
+	{
+		name: "publish-entry-default"
+		// A DEPLOYMENT PUBLISHES THE ENTRIES IN ITS RESOLVED `publish:` MAP. The explicit form of
+		// "publish every provided endpoint" is the entry default `publish: {default: {}}`
+		// (D-DEF-6, D-PUB-1), which charly's linker expands over the declared endpoints. This step
+		// writes that default ON EACH pod/vm DEPLOYMENT that has no publish source of its own: no
+		// `publish:`, no `port:` pin, and no `default.publish` on the document, its same-document
+		// origin box, its base chain, or the candies it composes. It is per deployment, not on the
+		// box's `default:`: the condition is the deployment's own resolved map being empty, and a
+		// box default would also expand over a sibling that authored explicit entries
+		// (over-publishing it). A Go hook: the per-deployment conditional and the composition walk
+		// are structural. Project-only: the authored `publish:` is in the project, and the per-host
+		// overlay's entries are charly-written state.
+		apply: "writePublishEntryDefault"
+	},
+	{
+		name: "mount-entry-default"
+		// A DEPLOYMENT MOUNTS THE VOLUMES IN ITS RESOLVED `mount:` MAP. The explicit form of
+		// "mount every declared mount point" is the entry default `mount: {default: {}}`
+		// (D-DEF-6, D-VOL-2), which charly's linker expands over the mount points the composed
+		// candies declare (D-VOL-1). This step writes that default ON EACH pod/vm DEPLOYMENT whose
+		// composed box chain declares at least one mount point and whose mount map carries no
+		// entry default from any step: its own `mount.default`, the document's `default.mount`,
+		// or a same-document origin's `candy.default.mount`. It is per deployment, not on the
+		// box's `default:`: a box default would also expand over a sibling that names its own
+		// entries. A Go hook: the per-deployment conditional and the composition walk are
+		// structural. Project-only: the authored `mount:` is in the project, and the per-host
+		// overlay's entries are charly-written state.
+		apply: "writeMountEntryDefault"
+	},
 ]

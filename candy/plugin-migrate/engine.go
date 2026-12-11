@@ -96,21 +96,24 @@ type migrationOp struct {
 // var below validates hook names during var initialization, which precedes every
 // init() but follows this literal in dependency order).
 var goHooks = map[string]func(*yaml.Node) bool{
-	"compactNodeForm":         compactNodeForm,         // the schema-compaction reshaper (reshape_compact.go)
-	"stripCandyLibvirtField":  stripCandyLibvirtField,  // candy-level libvirt: field removal (reshape_strip_candy_libvirt.go)
-	"stripDeployShellOverlay": stripDeployShellOverlay, // deploy-scope shell: overlay field removal (reshape_strip_deploy_shell.go)
-	"installTemplateToPhases": installTemplateToPhases, // format/builder install_template → phase.install.container move (reshape_install_template_to_phases.go)
-	"reshapeGraphicsGL":       reshapeGraphicsGL,       // vm libvirt.devices.graphics[].gl scalar → {enable} mapping (reshape_graphics_gl.go)
-	"recordFieldToInstrument": recordFieldToInstrument, // deploy record: field → instrument: entry harvest (reshape_record_field.go)
-	"unrollGroupDeploy":       unrollGroupDeploy,       // targetless deploy group: node → primary substrate + deploy-level siblings (reshape_group_deploy.go)
-	"reshapeDeployCPU":        reshapeDeployCPU,        // deploy override cpus: → cpu: direct-child rename, path-scoped (reshape_deploy_cpu.go)
-	"rekeyLegacyVMOverlay":    rekeyLegacyVMOverlay,    // per-host overlay legacy vm:<identity> deploy keys → drop-on-twin / hard-error (reshape_rekey_vm_overlay.go)
-	"reshapePipelineLobster":  reshapePipelineLobster,  // legacy kind:pipeline stages: grammar → lobster steps:/verb-sugar grammar (reshape_pipeline_lobster.go)
-	"retireEmptyGroupNode":    retireEmptyGroupNode,    // barren `group:` node with nothing to promote → retired (reshape_retire_empty_group.go)
-	"stripDeployVolumePath":   stripDeployVolumePath,   // deploy volume placement `path:` removal (reshape_deploy_volume_path.go)
-	"reshapePublishEndpoints": reshapePublishEndpoints, // candy port: → provide.endpoint; vm ssh.port/port_auto + resolved_port dropped (reshape_publish_endpoints.go)
-	"reshapePackagingVariant": reshapePackagingVariant, // packaging variants/plugins/formats.depends/default_variant → depend + variant{plugin} (reshape_packaging_variant.go)
-	"envDefaultToEnvUse":      envDefaultToEnvUse,      // pod template env_default: {K: V} → env: {K: {default: V}} (reshape_env_default.go)
+	"compactNodeForm":          compactNodeForm,          // the schema-compaction reshaper (reshape_compact.go)
+	"stripCandyLibvirtField":   stripCandyLibvirtField,   // candy-level libvirt: field removal (reshape_strip_candy_libvirt.go)
+	"stripDeployShellOverlay":  stripDeployShellOverlay,  // deploy-scope shell: overlay field removal (reshape_strip_deploy_shell.go)
+	"installTemplateToPhases":  installTemplateToPhases,  // format/builder install_template → phase.install.container move (reshape_install_template_to_phases.go)
+	"reshapeGraphicsGL":        reshapeGraphicsGL,        // vm libvirt.devices.graphics[].gl scalar → {enable} mapping (reshape_graphics_gl.go)
+	"recordFieldToInstrument":  recordFieldToInstrument,  // deploy record: field → instrument: entry harvest (reshape_record_field.go)
+	"unrollGroupDeploy":        unrollGroupDeploy,        // targetless deploy group: node → primary substrate + deploy-level siblings (reshape_group_deploy.go)
+	"reshapeDeployCPU":         reshapeDeployCPU,         // deploy override cpus: → cpu: direct-child rename, path-scoped (reshape_deploy_cpu.go)
+	"rekeyLegacyVMOverlay":     rekeyLegacyVMOverlay,     // per-host overlay legacy vm:<identity> deploy keys → drop-on-twin / hard-error (reshape_rekey_vm_overlay.go)
+	"reshapePipelineLobster":   reshapePipelineLobster,   // legacy kind:pipeline stages: grammar → lobster steps:/verb-sugar grammar (reshape_pipeline_lobster.go)
+	"retireEmptyGroupNode":     retireEmptyGroupNode,     // barren `group:` node with nothing to promote → retired (reshape_retire_empty_group.go)
+	"stripDeployVolumePath":    stripDeployVolumePath,    // deploy volume placement `path:` removal (reshape_deploy_volume_path.go)
+	"reshapePublishEndpoints":  reshapePublishEndpoints,  // candy port: → provide.endpoint; vm ssh.port/port_auto + resolved_port dropped (reshape_publish_endpoints.go)
+	"reshapePackagingVariant":  reshapePackagingVariant,  // packaging variants/plugins/formats.depends/default_variant → depend + variant{plugin} (reshape_packaging_variant.go)
+	"reshapeCandyVolumeMount":  reshapeCandyVolumeMount,  // candy volume: [{name,path,sharing}] → mount: {name: {path}}; shared → default mount name (reshape_candy_volume_mount.go)
+	"envDefaultToEnvUse":       envDefaultToEnvUse,       // pod template env_default: {K: V} → env: {K: {default: V}} (reshape_env_default.go)
+	"writePublishEntryDefault": writePublishEntryDefault, // D-DEF-6 entry default on a pod/vm deployment with no publish source of its own (reshape_publish_entry_default.go)
+	"writeMountEntryDefault":   writeMountEntryDefault,   // D-DEF-6 entry default on a pod/vm deployment composing a box that declares mount points (reshape_mount_entry_default.go)
 }
 
 // projectReshape is what a project hook hands the engine: the transform for the project's own
@@ -795,7 +798,7 @@ func stripEntityVersionKeyRec(n *yaml.Node) bool {
 
 // runDocMigration scans candidateFiles(dir), decodes each as a YAML multi-document
 // stream, applies transform to every document, and — when any document changed —
-// re-encodes the whole stream (4-space indent) and writes it back (0o644) unless
+// writes the changed entries over the original bytes (spliceDocs, 0o644) unless
 // dryRun. A rollback copy of each rewritten file is written to the ONE gitignored
 // <root>/.charly/backups/ tree (never adjacent) and its path is printed to out.
 // Returns the rewritten paths; unreadable files are skipped.
@@ -823,22 +826,17 @@ func runDocMigration(root, dir string, dryRun bool, candidateFiles func(string) 
 		if !changed {
 			continue
 		}
-		var buf bytes.Buffer
-		enc := yaml.NewEncoder(&buf)
-		enc.SetIndent(4)
-		for _, d := range docs {
-			if eerr := enc.Encode(d); eerr != nil {
-				return rewritten, fmt.Errorf("encoding %s: %w", path, eerr)
-			}
+		migrated, serr := spliceDocs(data, docs)
+		if serr != nil {
+			return rewritten, fmt.Errorf("rewriting %s: %w", path, serr)
 		}
-		_ = enc.Close()
 		if !dryRun {
 			if backup, berr := writeMigrationBackup(root, path, data); berr != nil {
 				return rewritten, berr
 			} else if backup != "" && out != nil {
 				_, _ = fmt.Fprintf(out, "backup: %s\n", backup)
 			}
-			if werr := os.WriteFile(path, buf.Bytes(), 0o644); werr != nil {
+			if werr := os.WriteFile(path, migrated, 0o644); werr != nil {
 				return rewritten, fmt.Errorf("writing %s: %w", path, werr)
 			}
 		}
@@ -873,7 +871,7 @@ func migrateHostRuntimeConfigDoc(ctx *MigrateContext, transform func(*yaml.Node)
 }
 
 // rewriteDocFile reads path, decodes ONE YAML document, applies transform, and —
-// when it changed — re-encodes (4-space indent) and writes it back (0644) unless
+// when it changed — writes the changed entries over the original bytes (0644) unless
 // dryRun, after saving a rollback copy in the gitignored <root>/.charly/backups/
 // tree (its path printed to out). A missing/unparseable file is a no-op.
 func rewriteDocFile(root, path string, dryRun bool, transform func(*yaml.Node) bool, out io.Writer) (bool, error) {
@@ -895,13 +893,16 @@ func rewriteDocFile(root, path string, dryRun bool, transform func(*yaml.Node) b
 	if !transform(&doc) {
 		return false, nil
 	}
-	var buf bytes.Buffer
-	enc := yaml.NewEncoder(&buf)
-	enc.SetIndent(4)
-	if err := enc.Encode(&doc); err != nil {
-		return false, err
+	// A document that does not exist yet has no bytes to keep.
+	var migrated []byte
+	if data == nil {
+		migrated, err = yaml.Marshal(&doc)
+	} else {
+		migrated, err = spliceDocs(data, []*yaml.Node{&doc})
 	}
-	_ = enc.Close()
+	if err != nil {
+		return false, fmt.Errorf("rewriting %s: %w", path, err)
+	}
 	if dryRun {
 		return true, nil
 	}
@@ -915,7 +916,7 @@ func rewriteDocFile(root, path string, dryRun bool, transform func(*yaml.Node) b
 	} else if backup != "" && out != nil {
 		_, _ = fmt.Fprintf(out, "backup: %s\n", backup)
 	}
-	if err := os.WriteFile(path, buf.Bytes(), 0644); err != nil {
+	if err := os.WriteFile(path, migrated, 0644); err != nil {
 		return false, err
 	}
 	return true, nil
