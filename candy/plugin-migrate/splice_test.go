@@ -156,3 +156,33 @@ func TestSpliceKeepsAnItemsDash(t *testing.T) {
 		t.Fatalf("got:\n%s", got)
 	}
 }
+
+// A stream's markers are found with either line ending, so each document keeps its
+// own bytes.
+func TestSpliceCRLFStream(t *testing.T) {
+	src := "a: 1\r\n---\r\nb: 2\r\n"
+	var first, second yaml.Node
+	dec := yaml.NewDecoder(strings.NewReader(src))
+	if err := dec.Decode(&first); err != nil {
+		t.Fatal(err)
+	}
+	if err := dec.Decode(&second); err != nil {
+		t.Fatal(err)
+	}
+	first.Content[0].Content[1].Value = "3"
+	out, err := spliceDocs([]byte(src), []*yaml.Node{&first, &second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "a: 3\r\n---\r\nb: 2\r\n"; string(out) != want {
+		t.Fatalf("got %q want %q", out, want)
+	}
+}
+
+// A root that is not a block collection on both sides is the changed value itself.
+func TestSpliceEncodesAnUnwalkableRootWhole(t *testing.T) {
+	got := edit(t, "{a: 1}\n", func(r *yaml.Node) { r.Content[1].Value = "2" })
+	if got != "{a: 2}\n" {
+		t.Fatalf("got %q", got)
+	}
+}

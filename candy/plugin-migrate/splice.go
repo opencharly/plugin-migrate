@@ -12,8 +12,12 @@ import (
 // The migration writer. A rewritten document keeps the author's bytes: it is the
 // original file with only the changed entries encoded anew. The writer compares a
 // fresh decode of the file with the transformed tree, so a transform needs no
-// position bookkeeping. An entry that is equal in both is copied; a changed block
-// collection is walked; anything else is encoded at the entry's own column.
+// position bookkeeping. An entry that is equal in both is copied. A changed value
+// is walked entry by entry where both sides are the same kind of non-empty block
+// collection; any other changed value is encoded whole, with its key, at the
+// entry's own column. That rule holds at the root too: a document whose root is
+// not such a pair is encoded whole. Every other failure is returned, and nothing
+// is written.
 
 // splicer renders one document segment of the original file.
 type splicer struct {
@@ -53,7 +57,11 @@ func spliceDocs(data []byte, docs []*yaml.Node) ([]byte, error) {
 			continue
 		}
 		if len(before.Content) == 1 && len(docs[i].Content) == 1 {
-			if text, ok := s.collection(before.Content[0], docs[i].Content[0], 0, len(seg.body)); ok {
+			text, ok, err := s.collection(before.Content[0], docs[i].Content[0], 0, len(seg.body))
+			if err != nil {
+				return nil, fmt.Errorf("splicing document %d: %w", i+1, err)
+			}
+			if ok {
 				out.WriteString(text)
 				continue
 			}
@@ -62,7 +70,7 @@ func spliceDocs(data []byte, docs []*yaml.Node) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		out.WriteString(text)
+		out.WriteString(s.endings(text))
 	}
 	result := []byte(out.String())
 	if err := sameData(result, docs); err != nil {
@@ -76,13 +84,13 @@ type segment struct {
 	body   []string
 }
 
-// documentSegments splits a YAML stream at its document markers, keeping only the
-// segments the decoder yields a document for.
+// documentSegments splits a YAML stream at its `---` markers, one segment per
+// document; comments and blanks before the first marker stay with that marker.
 func documentSegments(data []byte) []segment {
 	var all []segment
 	cur := segment{}
 	for _, line := range strings.SplitAfter(string(data), "\n") {
-		if line == "---\n" || strings.HasPrefix(line, "--- ") {
+		if mark := strings.TrimRight(line, "\r\n"); mark == "---" || strings.HasPrefix(mark, "--- ") {
 			all = append(all, cur)
 			cur = segment{marker: line}
 			continue
@@ -110,14 +118,15 @@ func blankOrComment(lines []string) bool {
 }
 
 // collection renders the block mapping or sequence `after` over lines[start:end],
-// which hold `before`. ok is false when the pair cannot be walked entry by entry;
-// the caller then encodes the entry that holds it.
-func (s splicer) collection(before, after *yaml.Node, start, end int) (string, bool) {
+// which hold `before`. ok is false when the pair is not walkable: the kinds differ,
+// a side is flow style or empty, or the entry that carries the parent's dash moved.
+// The caller then encodes the value as a whole.
+func (s splicer) collection(before, after *yaml.Node, start, end int) (string, bool, error) {
 	if before.Kind != after.Kind || (before.Kind != yaml.MappingNode && before.Kind != yaml.SequenceNode) {
-		return "", false
+		return "", false, nil
 	}
 	if before.Style&yaml.FlowStyle != 0 || after.Style&yaml.FlowStyle != 0 || len(before.Content) == 0 || len(after.Content) == 0 {
-		return "", false
+		return "", false, nil
 	}
 	olds, news := entries(before), entries(after)
 	starts := make([]int, len(olds))
@@ -125,13 +134,13 @@ func (s splicer) collection(before, after *yaml.Node, start, end int) (string, b
 	for i, e := range olds {
 		line, col := e.head().Line-1, e.head().Column-1
 		if before.Kind == yaml.SequenceNode {
-			var ok bool
-			if line, col, ok = s.dash(line, col); !ok {
-				return "", false
+			var found bool
+			if line, col, found = s.dash(line, col); !found {
+				return "", false, fmt.Errorf("line %d: no `-` opens the list item", e.head().Line)
 			}
 		}
 		if line < start || line >= end {
-			return "", false
+			return "", false, fmt.Errorf("line %d: the entry lies outside its collection", e.head().Line)
 		}
 		floor := start
 		if i > 0 {
@@ -155,7 +164,7 @@ func (s splicer) collection(before, after *yaml.Node, start, end int) (string, b
 	dashed := before.Kind == yaml.MappingNode && strings.HasPrefix(strings.TrimSpace(s.lines[start]), "-")
 	match := matchEntries(olds, news)
 	if dashed && (match[0] != 0 || olds[0].head().HeadComment != news[0].head().HeadComment) {
-		return "", false
+		return "", false, nil
 	}
 	var out strings.Builder
 	for n, e := range news {
@@ -163,7 +172,7 @@ func (s splicer) collection(before, after *yaml.Node, start, end int) (string, b
 		if i < 0 {
 			text, err := s.entryText(before.Kind, e, s.pad(cols[0]), true)
 			if err != nil {
-				return "", false
+				return "", false, err
 			}
 			out.WriteString(text)
 			continue
@@ -172,27 +181,27 @@ func (s splicer) collection(before, after *yaml.Node, start, end int) (string, b
 		if i+1 < len(olds) {
 			stop = starts[i+1]
 		}
-		text, ok := s.changed(before.Kind, olds[i], e, starts[i], stop, cols[i])
-		if !ok {
-			return "", false
+		text, err := s.changed(before.Kind, olds[i], e, starts[i], stop, cols[i])
+		if err != nil {
+			return "", false, err
 		}
 		out.WriteString(terminated(text))
 	}
-	return out.String() + tail, true
+	return out.String() + tail, true, nil
 }
 
 // changed renders one entry that exists on both sides, whose old text is lines[start:stop].
-func (s splicer) changed(kind yaml.Kind, old, new entry, start, stop, col int) (string, bool) {
+func (s splicer) changed(kind yaml.Kind, old, new entry, start, stop, col int) (string, error) {
 	text := strings.Join(s.lines[start:stop], "")
 	sameKey := old.key == nil || sameNode(old.key, new.key)
 	if sameKey && sameNode(old.val, new.val) {
-		return text, true
+		return text, nil
 	}
 	keyLine := old.head().Line - 1
 	if kind == yaml.SequenceNode {
-		var ok bool
-		if keyLine, _, ok = s.dash(keyLine, old.head().Column-1); !ok {
-			return "", false
+		var found bool
+		if keyLine, _, found = s.dash(keyLine, old.head().Column-1); !found {
+			return "", fmt.Errorf("line %d: no `-` opens the list item", old.head().Line)
 		}
 	}
 	// A renamed plain key with an unchanged value is a one-token edit.
@@ -202,18 +211,20 @@ func (s splicer) changed(kind yaml.Kind, old, new entry, start, stop, col int) (
 		renamed.Value = new.key.Value
 		if sameNode(&renamed, new.key) && old.key.Style == 0 && strings.HasPrefix(line[at:], old.key.Value+":") {
 			return strings.Join(s.lines[start:keyLine], "") + line[:at] + new.key.Value + line[at+len(old.key.Value):] +
-				strings.Join(s.lines[keyLine+1:stop], ""), true
+				strings.Join(s.lines[keyLine+1:stop], ""), nil
 		}
 	}
 	// Walk into a block collection that keeps its key.
 	if sameKey && len(old.val.Content) > 0 && old.val.Line-1 > keyLine {
-		if inner, ok := s.collection(old.val, new.val, keyLine+1, stop); ok {
-			return strings.Join(s.lines[start:keyLine+1], "") + inner, true
+		inner, ok, err := s.collection(old.val, new.val, keyLine+1, stop)
+		if err != nil || ok {
+			return strings.Join(s.lines[start:keyLine+1], "") + inner, err
 		}
 	}
 	if kind == yaml.SequenceNode && old.val.Line-1 == keyLine {
-		if inner, ok := s.collection(old.val, new.val, keyLine, stop); ok {
-			return strings.Join(s.lines[start:keyLine], "") + inner, true
+		inner, ok, err := s.collection(old.val, new.val, keyLine, stop)
+		if err != nil || ok {
+			return strings.Join(s.lines[start:keyLine], "") + inner, err
 		}
 	}
 	// Encode the entry, keeping the author's lead lines when its comment is unchanged.
@@ -225,9 +236,9 @@ func (s splicer) changed(kind yaml.Kind, old, new entry, start, stop, col int) (
 	}
 	encoded, err := s.entryText(kind, new, prefix, !keepLead)
 	if err != nil {
-		return "", false
+		return "", err
 	}
-	return strings.Join(lead, "") + encoded, true
+	return strings.Join(lead, "") + encoded, nil
 }
 
 // entryText encodes one entry; its first line takes prefix, the rest the same width.
@@ -258,7 +269,15 @@ func (s splicer) entryText(kind yaml.Kind, e entry, prefix string, withHead bool
 		}
 		out.WriteString(line)
 	}
-	return out.String(), nil
+	return s.endings(out.String()), nil
+}
+
+// endings gives encoded text the file's own line ending.
+func (s splicer) endings(text string) string {
+	if len(s.lines) > 0 && strings.HasSuffix(s.lines[0], "\r\n") {
+		return strings.ReplaceAll(text, "\n", "\r\n")
+	}
+	return text
 }
 
 func (s splicer) encode(n *yaml.Node) (string, error) {
