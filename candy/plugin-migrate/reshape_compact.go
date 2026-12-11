@@ -165,7 +165,7 @@ func compactNodeForm(doc *yaml.Node) bool {
 		if !reshapeLooksLikeEntity(val) {
 			continue
 		}
-		c, err := reshapeCompactEntity(name, val)
+		c, err := reshapeCompactEntity(val)
 		if err != nil {
 			panic(fmt.Sprintf("compact-node-form migration: entity %q: %v", name, err))
 		}
@@ -206,7 +206,7 @@ func reshapeClassify(k string, v *yaml.Node) (string, error) {
 }
 
 // reshapeCompactEntity folds one entity's children into its kind value in place.
-func reshapeCompactEntity(name string, val *yaml.Node) (bool, error) {
+func reshapeCompactEntity(val *yaml.Node) (bool, error) {
 	// ALREADY-COMPACT NO-OP. The engine runs every step unconditionally (there is
 	// no version gate), so this reshaper is replayed against documents that are
 	// already in the post-cutover compact grammar. An entity is compact when its
@@ -283,7 +283,7 @@ func reshapeCompactEntity(name string, val *yaml.Node) (bool, error) {
 			planSeq.Content = append(planSeq.Content, v)
 			changed = true
 		case "member":
-			mc, err := reshapeCompactEntity(k, v)
+			mc, err := reshapeCompactEntity(v)
 			if err != nil {
 				return false, fmt.Errorf("member %q: %w", k, err)
 			}
