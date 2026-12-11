@@ -467,7 +467,7 @@ func TestPipelineLobsterMissingKindHardError(t *testing.T) {
 // same way — they never carry a legacy grammar token after the rewrite.)
 func pipelineDataLines(s string) string {
 	var b strings.Builder
-	for _, ln := range strings.Split(s, "\n") {
+	for ln := range strings.SplitSeq(s, "\n") {
 		if strings.HasPrefix(strings.TrimSpace(ln), "#") {
 			continue
 		}
