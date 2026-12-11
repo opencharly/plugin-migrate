@@ -1,10 +1,6 @@
 package migrate
 
-import (
-	"strings"
-
-	"gopkg.in/yaml.v3"
-)
+import "gopkg.in/yaml.v3"
 
 // reshape_publish_entry_default.go — the D-DEF-6 entry-default reshape (DESIGN D-DEF-6, D-PUB-1).
 //
@@ -58,7 +54,7 @@ func writePublishEntryDefault(doc *yaml.Node) bool {
 		if mappingHasKey(deploy, "publish") || mappingHasKey(deploy, "port") {
 			continue
 		}
-		if originSuppliesPublish(deploy, idx, map[string]bool{name: true}, 0) {
+		if originMatches(deploy, idx, map[string]bool{name: true}, 0, publishSupplied) {
 			continue
 		}
 		// `publish: {default: {}}` — the entry default with no fields of its own; the
@@ -104,85 +100,12 @@ func deployBody(body *yaml.Node) *yaml.Node {
 	return nil
 }
 
-// originSuppliesPublish reports whether any step of the deployment's composition chain carries
-// a `publish` map: an authored deployment origin, a box's `default.publish`, or a composed
-// candy's `default.publish`. It follows `from:`/`image:` on the deployment and the origin's
-// base chain and `candy:`/`require:` lists. A cross-document/namespace origin and an external
-// `@github` candy are not visible here; a repo whose such origin supplies a publish is a
-// per-repo item (the automatic step cannot decide it).
-func originSuppliesPublish(deploy *yaml.Node, idx map[string]*yaml.Node, seen map[string]bool, depth int) bool {
-	if depth > 32 {
-		return false
-	}
-	for _, key := range []string{"from", "image"} {
-		ref := mappingValue(deploy, key)
-		if ref == nil || ref.Kind != yaml.ScalarNode || ref.Value == "" {
-			continue
-		}
-		for _, candidate := range []string{ref.Value, strings.SplitN(ref.Value, ":", 2)[0]} {
-			if candidate == "" || seen[candidate] {
-				continue
-			}
-			body, ok := idx[candidate]
-			if !ok {
-				continue
-			}
-			seen[candidate] = true
-			if entitySuppliesPublish(body, idx, seen, depth+1) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-// entitySuppliesPublish reports whether one resolved entity carries a publish map of its own.
-func entitySuppliesPublish(body *yaml.Node, idx map[string]*yaml.Node, seen map[string]bool, depth int) bool {
-	if body == nil || body.Kind != yaml.MappingNode || depth > 32 {
-		return false
-	}
-	// A same-kind deploy origin: its own `publish:` is inherited by the instance.
-	if deploy := deployBody(body); deploy != nil {
-		if mappingHasKey(deploy, "publish") {
-			return true
-		}
-		return originSuppliesPublish(deploy, idx, seen, depth+1)
-	}
-	// A candy/box body: `default.publish`, the base chain, and the composed candies.
-	candy := mappingValue(body, "candy")
-	if candy == nil || candy.Kind != yaml.MappingNode {
-		return false
-	}
-	if d := mappingValue(candy, "default"); d != nil && d.Kind == yaml.MappingNode && mappingValue(d, "publish") != nil {
-		return true
-	}
-	if base := mappingValue(candy, "from"); base != nil && base.Kind == yaml.ScalarNode {
-		if originSuppliesPublish(&yaml.Node{Kind: yaml.MappingNode, Content: []*yaml.Node{scalar("from"), base}}, idx, seen, depth+1) {
-			return true
-		}
-	}
-	for _, listKey := range []string{"candy", "require"} {
-		list := mappingValue(candy, listKey)
-		if list == nil {
-			continue
-		}
-		refs := []*yaml.Node{list}
-		if list.Kind == yaml.SequenceNode {
-			refs = list.Content
-		}
-		for _, ref := range refs {
-			if ref == nil || ref.Kind != yaml.ScalarNode || seen[ref.Value] {
-				continue
-			}
-			body, ok := idx[ref.Value]
-			if !ok {
-				continue
-			}
-			seen[ref.Value] = true
-			if entitySuppliesPublish(body, idx, seen, depth+1) {
-				return true
-			}
-		}
-	}
-	return false
+// publishSupplied matches an entity whose body already supplies a publish map of its own: an
+// authored deployment origin, or a box's or composed candy's `default.publish`.
+var publishSupplied = compositionMatch{
+	onDeploy: func(deploy *yaml.Node) bool { return mappingHasKey(deploy, "publish") },
+	onCandy: func(candy *yaml.Node) bool {
+		d := mappingValue(candy, "default")
+		return d != nil && d.Kind == yaml.MappingNode && mappingValue(d, "publish") != nil
+	},
 }
