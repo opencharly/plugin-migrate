@@ -102,6 +102,53 @@ appwithdefault:
 	}
 }
 
+// TestWriteMountEntryDefault_NamedOnlyDefaultsStillNeedTheEntryDefault: a `default:` block whose
+// mount map names entries but carries no `default` key expands over nothing (D-DEF-6), so the
+// deployment still needs its entry default — whether the block sits on the document or a box.
+func TestWriteMountEntryDefault_NamedOnlyDefaultsStillNeedTheEntryDefault(t *testing.T) {
+	const candies = `cached:
+  candy:
+    base: quay.io/fedora/fedora:43
+    mount:
+      cache:
+        path: /var/cache/app
+`
+	for name, src := range map[string]string{
+		"document": `default:
+  mount:
+    models: {name: models}
+` + candies + `app:
+  candy:
+    base: quay.io/fedora/fedora:43
+    candy: [cached]
+web:
+  pod:
+    image: app
+`,
+		"box": candies + `app:
+  candy:
+    base: quay.io/fedora/fedora:43
+    candy: [cached]
+    default:
+      mount:
+        models: {name: models}
+web:
+  pod:
+    image: app
+`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			doc := parseDoc(t, src)
+			if !writeMountEntryDefault(doc) {
+				t.Fatalf("a named-only default supplies no entry default; the deployment must be rewritten:\n%s", renderDoc(t, doc))
+			}
+			if !mountEntryDefault(reparse(t, doc), "web", "pod") {
+				t.Fatalf("web gained no mount.default:\n%s", renderDoc(t, doc))
+			}
+		})
+	}
+}
+
 // mountEntryDefault reports whether name's kind body carries `mount: {default: {}}`.
 func mountEntryDefault(root *yaml.Node, name, kind string) bool {
 	body := mappingValue(mappingValue(root, name), kind)
