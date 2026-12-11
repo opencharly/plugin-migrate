@@ -798,7 +798,7 @@ func stripEntityVersionKeyRec(n *yaml.Node) bool {
 
 // runDocMigration scans candidateFiles(dir), decodes each as a YAML multi-document
 // stream, applies transform to every document, and — when any document changed —
-// re-encodes the whole stream (4-space indent) and writes it back (0o644) unless
+// writes the changed entries over the original bytes (spliceDocs, 0o644) unless
 // dryRun. A rollback copy of each rewritten file is written to the ONE gitignored
 // <root>/.charly/backups/ tree (never adjacent) and its path is printed to out.
 // Returns the rewritten paths; unreadable files are skipped.
@@ -826,22 +826,17 @@ func runDocMigration(root, dir string, dryRun bool, candidateFiles func(string) 
 		if !changed {
 			continue
 		}
-		var buf bytes.Buffer
-		enc := yaml.NewEncoder(&buf)
-		enc.SetIndent(4)
-		for _, d := range docs {
-			if eerr := enc.Encode(d); eerr != nil {
-				return rewritten, fmt.Errorf("encoding %s: %w", path, eerr)
-			}
+		migrated, serr := spliceDocs(data, docs)
+		if serr != nil {
+			return rewritten, fmt.Errorf("rewriting %s: %w", path, serr)
 		}
-		_ = enc.Close()
 		if !dryRun {
 			if backup, berr := writeMigrationBackup(root, path, data); berr != nil {
 				return rewritten, berr
 			} else if backup != "" && out != nil {
 				_, _ = fmt.Fprintf(out, "backup: %s\n", backup)
 			}
-			if werr := os.WriteFile(path, buf.Bytes(), 0o644); werr != nil {
+			if werr := os.WriteFile(path, migrated, 0o644); werr != nil {
 				return rewritten, fmt.Errorf("writing %s: %w", path, werr)
 			}
 		}
@@ -876,7 +871,7 @@ func migrateHostRuntimeConfigDoc(ctx *MigrateContext, transform func(*yaml.Node)
 }
 
 // rewriteDocFile reads path, decodes ONE YAML document, applies transform, and —
-// when it changed — re-encodes (4-space indent) and writes it back (0644) unless
+// when it changed — writes the changed entries over the original bytes (0644) unless
 // dryRun, after saving a rollback copy in the gitignored <root>/.charly/backups/
 // tree (its path printed to out). A missing/unparseable file is a no-op.
 func rewriteDocFile(root, path string, dryRun bool, transform func(*yaml.Node) bool, out io.Writer) (bool, error) {
@@ -898,13 +893,16 @@ func rewriteDocFile(root, path string, dryRun bool, transform func(*yaml.Node) b
 	if !transform(&doc) {
 		return false, nil
 	}
-	var buf bytes.Buffer
-	enc := yaml.NewEncoder(&buf)
-	enc.SetIndent(4)
-	if err := enc.Encode(&doc); err != nil {
-		return false, err
+	// A document that does not exist yet has no bytes to keep.
+	var migrated []byte
+	if data == nil {
+		migrated, err = yaml.Marshal(&doc)
+	} else {
+		migrated, err = spliceDocs(data, []*yaml.Node{&doc})
 	}
-	_ = enc.Close()
+	if err != nil {
+		return false, fmt.Errorf("rewriting %s: %w", path, err)
+	}
 	if dryRun {
 		return true, nil
 	}
@@ -918,7 +916,7 @@ func rewriteDocFile(root, path string, dryRun bool, transform func(*yaml.Node) b
 	} else if backup != "" && out != nil {
 		_, _ = fmt.Fprintf(out, "backup: %s\n", backup)
 	}
-	if err := os.WriteFile(path, buf.Bytes(), 0644); err != nil {
+	if err := os.WriteFile(path, migrated, 0644); err != nil {
 		return false, err
 	}
 	return true, nil
