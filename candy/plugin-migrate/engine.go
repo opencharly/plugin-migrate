@@ -133,6 +133,7 @@ var projectHooks = map[string]func(*MigrateContext) (projectReshape, error){
 	"defaultsToLocalSection":    defaultsToLocalSection,    // defaults: build/operations tunables → the local document's section: (reshape_defaults_homes.go)
 	"defaultsToDefaultAndBoxes": defaultsToDefaultAndBoxes, // defaults: registry → default.image_registry; box fields → each box (reshape_defaults_homes.go)
 	"adoptDeployedVolumes":      adoptDeployedVolumes,      // the named volumes a deployed unit mounts → mount.<key>.name in the per-host document (reshape_adopt_deployed_volumes.go)
+	"placeAdoptedVolumes":       placeAdoptedVolumes,       // the volume node of an adopted name (reshape_place_adopted_volumes.go)
 }
 
 // hookRegistered reports whether an `apply:` name is a registered hook of either kind.
