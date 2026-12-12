@@ -469,6 +469,19 @@ migrations: [
 		apply: "adoptDeployedVolumes"
 	},
 	{
+		name:         "deploy-volume-list-to-mount"
+		touches_host: true
+		// A PER-HOST VOLUME LIST BECOMES THE ENTRY'S MOUNT MAP (DESIGN D-VOL-2), EACH STORE KEPT. A
+		// candy in the `mount:` shape writes no label volume, so the resolver refuses every item of
+		// the list the placement flags wrote. This step writes each item as `mount.<name>`: a `bind`
+		// keeps its `host`, or the directory its unit mounts or its default directory that exists,
+		// written against `volumes_path`; an engine volume keeps its name, in the adopted form the
+		// next step gives a node, or with its own node for a shared name. An `encrypted` item stays
+		// in the list until an encrypted mount takes its store from `host`. A Go project hook: it
+		// reads the runtime settings and the units, and rewrites the per-host document only.
+		apply: "deployVolumeListToMount"
+	},
+	{
 		name:         "place-adopted-volumes"
 		touches_host: true
 		// AN ADOPTED VOLUME NAME HAS ITS NODE (DESIGN D-VOL-2, D-VOL-3). A name with no written
