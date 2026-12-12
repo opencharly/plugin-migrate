@@ -86,6 +86,10 @@ A step is:
 | `class-hint-retired` | 1 × `delete_key` | — | `true` |
 | `git-cache-head-branch` | `rename_key` | — | `true` |
 | `placement-pull-policy-words` | 3 × `remap_scalar` (`parent: placement`) | — | `true` |
+| `candy-volume-to-mount` | — | `reshapeCandyVolumeMount` | — |
+| `publish-entry-default` | — | `writePublishEntryDefault` | — |
+| `mount-entry-default` | — | `writeMountEntryDefault` | — |
+| `adopt-deployed-volumes` | — | `adoptDeployedVolumes` (project hook) | `true` |
 
 `compact-node-form` is the schema-compaction cutover: it folds the former named data/step child-node grammar into the compact node form — collections (`env`/`volume`/`port`/`service`/…) inline in the kind value, steps as the ordered `plan:` list (a meaningful former step-node name becomes the step's `id:`), deploy data (`add_candy`/`install_opts`/`vm_state`/…) inline in the substrate node, and every authored step `plugin:`+`plugin_input:` pair rewritten to the `<word>: <input>` verb sugar. Member children (sub-entities under a deployable kind) stay named children. Remote layer caches auto-migrate on fetch (see "Remote-cache auto-migration").
 
