@@ -411,6 +411,17 @@ migrations: [
 		apply: "reshapeCandyVolumeMount"
 	},
 	{
+		name: "shared-mount-lease"
+		// A SHARED STORE KEEPS ITS LEASE AND ITS SCOPE (DESIGN D-VOL-6, §17.8). A candy may carry
+		// a lease-less mount point with a default mount naming the store after the bare key, which
+		// the `exclusive` default turns into a single-writer store shared by every candy with that
+		// key. This step gives such a point `lease: shared` and names the store `<candy>-<key>`. A
+		// Go hook: it matches that exact shape (a default name equal to its key, over a point with
+		// no lease), and leaves an author's own name or lease alone.
+		// Project-only: the local document declares no candy.
+		apply: "reshapeSharedMountLease"
+	},
+	{
 		name: "publish-entry-default"
 		// A DEPLOYMENT PUBLISHES THE ENTRIES IN ITS RESOLVED `publish:` MAP. The explicit form of
 		// "publish every provided endpoint" is the entry default `publish: {default: {}}`
