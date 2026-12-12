@@ -224,6 +224,7 @@ func parseUnit(text string) (deployedUnit, []string) {
 	}
 	u.deployment = strings.TrimPrefix(name, volname.BoxVolumeMarker)
 	prefix := name + "-"
+	hostPaths := 0
 	for _, v := range vols {
 		parts := strings.SplitN(v, ":", 3)
 		if len(parts) < 2 {
@@ -231,11 +232,16 @@ func parseUnit(text string) (deployedUnit, []string) {
 		}
 		src, guest := parts[0], parts[1]
 		switch {
+		case strings.HasPrefix(src, "/"):
+			hostPaths++
 		case volname.IsSharedVolumeName(src):
 			skipped = append(skipped, fmt.Sprintf("the shared volume %s is left as it is (its box is not in the unit's name)", src))
 		case strings.HasPrefix(src, prefix) && len(src) > len(prefix):
 			u.volumes = append(u.volumes, unitVolume{key: strings.TrimPrefix(src, prefix), node: strings.TrimPrefix(src, volname.BoxVolumeMarker), guest: guest})
 		}
+	}
+	if hostPaths > 0 {
+		skipped = append(skipped, fmt.Sprintf("%d host-path mounts are left as they are (a bind belongs to the deployment only where its volume: list names it)", hostPaths))
 	}
 	return u, skipped
 }

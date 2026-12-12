@@ -119,6 +119,9 @@ func TestAdoptDeployedVolumes_KeepsTheNamedVolumesAUnitMounts(t *testing.T) {
 			t.Errorf("mount %q = %v, want %v", k, got[k], w)
 		}
 	}
+	if !strings.Contains(out, "charly-app.container: 1 host-path mounts are left as they are") {
+		t.Errorf("the host-path mount is not reported:\n%s", out)
+	}
 	if !strings.Contains(out, "the shared volume charly-shared-appbox-cache is left as it is") {
 		t.Errorf("the shared volume is not reported:\n%s", out)
 	}
