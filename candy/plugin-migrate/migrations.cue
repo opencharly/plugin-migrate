@@ -463,7 +463,7 @@ migrations: [
 		// AN ADOPTED VOLUME NAME HAS ITS NODE (DESIGN D-VOL-2, D-VOL-3). A name with no written
 		// `volume` node takes the default backing, `bind`, so a deployment naming its engine volume
 		// would mount an empty directory beside its data. This step writes
-		// `<deployment>-<key>: {volume: {type: volume}}` into the PER-HOST document for every mount
+		// `<deployment>-<key>: {volume: {description: …, type: volume}}` into the PER-HOST document for every mount
 		// of a pod deployment there that names `<deployment>-<key>`, places nothing itself and has no
 		// node yet: the form the adoption step writes, in a document it rewrote in this run or before.
 		apply: "placeAdoptedVolumes"

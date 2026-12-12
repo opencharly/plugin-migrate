@@ -40,6 +40,10 @@ func TestPlaceAdoptedVolumes_WritesTheNodeOfAnAdoptedName(t *testing.T) {
 		if got := nodeType(doc, name); got != "volume" {
 			t.Errorf("node %s type = %v, want volume; output:\n%s", name, got, out)
 		}
+		body, _ := doc[name]["volume"].(map[string]any)
+		if got := body["description"]; got != "The engine volume charly-"+name {
+			t.Errorf("node %s description = %v: every node has one (D-KIND-3)", name, got)
+		}
 	}
 	if out, changed := f.run(t, false); changed {
 		t.Errorf("a second run changed the documents:\n%s", out)

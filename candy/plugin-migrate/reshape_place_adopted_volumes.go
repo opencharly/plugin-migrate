@@ -34,7 +34,10 @@ func placeAdoptedVolumes(ctx *MigrateContext) (projectReshape, error) {
 			if mappingValue(root, name) != nil {
 				continue
 			}
-			ensureMapping(ensureMapping(root, name), "volume").Content = []*yaml.Node{scalar("type"), scalar("volume")}
+			ensureMapping(ensureMapping(root, name), "volume").Content = []*yaml.Node{
+				scalar("description"), scalar("The engine volume " + volname.VolumeName(name)),
+				scalar("type"), scalar("volume"),
+			}
 			_, _ = fmt.Fprintf(ctx.Out, "place-adopted-volumes: the node %s keeps the engine volume %s\n", name, volname.VolumeName(name))
 			changed = true
 		}
