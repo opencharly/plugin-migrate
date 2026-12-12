@@ -64,8 +64,8 @@ func reshapeCandyVolumeMountRec(n *yaml.Node, owner string) bool {
 
 // candyVolumeToMount rewrites one candy body's direct `volume:` list in place, at the list's
 // position, merging into a `mount:` the body already has without overwriting an entry of it. A
-// `sharing: shared` item keeps its meaning: its mount point takes `lease: shared`, and the candy's
-// default mount names the store `<candy>-<key>`, scoped to this candy as the box-scoped volume was.
+// `sharing: shared` item's mount point takes `lease: shared`, and the candy's default mount names
+// the store `<candy>-<key>`, so only the boxes composing this candy share it.
 func candyVolumeToMount(body *yaml.Node, candy string) bool {
 	vi := childMappingIndex(body, "volume")
 	if vi < 0 || body.Content[vi+1].Kind != yaml.SequenceNode {

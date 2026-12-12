@@ -2,14 +2,14 @@ package migrate
 
 import "gopkg.in/yaml.v3"
 
-// reshape_shared_mount_lease.go — a shared store keeps the lease and the scope it had (DESIGN
-// D-VOL-6, §17.8).
+// reshape_shared_mount_lease.go — a key-named store takes `lease: shared` and a per-candy name
+// (DESIGN D-VOL-6, §17.8).
 //
 // A candy may carry a mount point with no `lease` and a default mount that names the store after the
 // bare mount key (`default: {mount: {models: {name: models}}}`). Under the schema's `exclusive`
 // default that point takes one writer, and the key-only name is shared by every candy that declares
-// the same key. This step gives it what `sharing: shared` meant: the mount point takes
-// `lease: shared`, and the store is named `<candy>-<key>`.
+// the same key. This step gives such a mount point `lease: shared` and names the store
+// `<candy>-<key>`, so only the boxes composing that candy share it.
 //
 // It touches only that exact shape: a default mount whose `name` equals its key, over a mount point
 // of the same candy that writes no lease. A name an author chose, or a point with a lease, is left
