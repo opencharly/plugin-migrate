@@ -205,18 +205,23 @@ func readDeployedUnits(dir string) (units []deployedUnit, skipped []string, err 
 	return units, skipped, nil
 }
 
-// parseUnit reads a unit's `ContainerName=` and `Volume=` lines.
-func parseUnit(text string) (deployedUnit, []string) {
-	var name string
-	var vols []string
+// unitMounts reads a unit's `ContainerName=` and the `<source>:<guest>[:<options>]` value of each
+// `Volume=` line.
+func unitMounts(text string) (container string, vols []string) {
 	for line := range strings.SplitSeq(text, "\n") {
 		switch {
 		case strings.HasPrefix(line, "ContainerName="):
-			name = strings.TrimSpace(strings.TrimPrefix(line, "ContainerName="))
+			container = strings.TrimSpace(strings.TrimPrefix(line, "ContainerName="))
 		case strings.HasPrefix(line, "Volume="):
 			vols = append(vols, strings.TrimSpace(strings.TrimPrefix(line, "Volume=")))
 		}
 	}
+	return container, vols
+}
+
+// parseUnit reads a unit's `ContainerName=` and `Volume=` lines.
+func parseUnit(text string) (deployedUnit, []string) {
+	name, vols := unitMounts(text)
 	var u deployedUnit
 	var skipped []string
 	if !strings.HasPrefix(name, volname.BoxVolumeMarker) {
