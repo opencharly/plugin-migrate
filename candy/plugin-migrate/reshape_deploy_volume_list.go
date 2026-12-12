@@ -15,8 +15,8 @@ package migrate
 //     unset), so it stays a D-STORE-13 path. An item whose store exists nowhere is dropped and
 //     printed.
 //   - `encrypted`: left in the list and printed. An `encrypted` mount does not take its store from
-//     `host` (opencharly/plugin-deploy-pod#196), so moving the item would mount a new, empty store;
-//     the list keeps it, and `charly config` goes on refusing it by name.
+//     `host`, so moving the item would mount a new, empty store; the list keeps it, and
+//     `charly config` goes on refusing it by name.
 //   - `volume`, or no `type`: the engine volume the unit mounts for that name, else
 //     `charly-<deployment>-<name>`, as `{name: <volume without the charly- prefix>}`; the
 //     `place-adopted-volumes` step writes the `volume` node of an adopted `<deployment>-<name>`,
@@ -83,7 +83,7 @@ func deployVolumeListToMount(ctx *MigrateContext) (projectReshape, error) {
 					continue
 				}
 				if scalarOf(item, "type") == "encrypted" {
-					_, _ = fmt.Fprintf(ctx.Out, "deploy-volume-list-to-mount: %s: the encrypted volume %s stays in the volume: list (an encrypted mount does not take its store from host yet, opencharly/plugin-deploy-pod#196)\n", deployment, name)
+					_, _ = fmt.Fprintf(ctx.Out, "deploy-volume-list-to-mount: %s: the encrypted volume %s stays in the volume: list (an encrypted mount does not take its store from host)\n", deployment, name)
 					kept = append(kept, item)
 					continue
 				}

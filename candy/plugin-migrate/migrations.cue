@@ -477,7 +477,7 @@ migrations: [
 		// keeps its `host`, or the directory its unit mounts or its default directory that exists,
 		// written against `volumes_path`; an engine volume keeps its name, in the adopted form the
 		// next step gives a node, or with its own node for a shared name. An `encrypted` item stays
-		// in the list until an encrypted mount takes its store from `host`. A Go project hook: it
+		// in the list, because an encrypted mount does not take its store from `host`. A Go project hook: it
 		// reads the runtime settings and the units, and rewrites the per-host document only.
 		apply: "deployVolumeListToMount"
 	},

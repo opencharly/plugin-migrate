@@ -70,7 +70,7 @@ func TestDeployVolumeListToMount_KeepsEachStore(t *testing.T) {
 		t.Errorf("mount.gone written for a store that exists nowhere")
 	}
 	if _, ok := mounts["keys"]; ok {
-		t.Errorf("the encrypted item was moved; it must stay in the list")
+		t.Errorf("the encrypted item is in mount:; it must stay in the list")
 	}
 	doc := overlayDoc(t, f)
 	if got := nodeType(doc, "shared-web-hf"); got != "volume" {
