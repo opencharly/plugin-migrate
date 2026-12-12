@@ -440,4 +440,21 @@ migrations: [
 		// overlay's entries are charly-written state.
 		apply: "writeMountEntryDefault"
 	},
+	{
+		name:         "adopt-deployed-volumes"
+		touches_host: true
+		// A DEPLOYMENT KEEPS THE NAMED VOLUMES ITS DEPLOYED UNIT ALREADY MOUNTS (DESIGN D-VOL-3,
+		// D-VOL-2). A volume's realized name is its node's foreign name, so a deployment mounting
+		// through `mount:` realizes `charly-<deployment>--<key>` where the unit mounts
+		// `charly-<deployment>-<key>`: the first start would mount an empty volume and orphan the
+		// data. A mount names its volume, so this step writes `mount.<key>.name` (and the guest
+		// `path:` the unit records) into the pod deployment the PER-HOST document holds: the old
+		// name exists on this host only, and nothing moves. The key is what follows the unit's own
+		// container name, which the engine's volume list cannot give. A Go project hook: it reads
+		// the units and the project's deployments before it rewrites the per-host document. A
+		// shared volume, a bind source, a unit whose deployment the per-host document does not
+		// hold as a pod (an instance's, another project's, one only the project declares) and a
+		// key the deployment's `volume:` list names are left alone and printed.
+		apply: "adoptDeployedVolumes"
+	},
 ]
