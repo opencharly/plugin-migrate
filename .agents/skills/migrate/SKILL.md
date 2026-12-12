@@ -87,6 +87,7 @@ A step is:
 | `git-cache-head-branch` | `rename_key` | — | `true` |
 | `placement-pull-policy-words` | 3 × `remap_scalar` (`parent: placement`) | — | `true` |
 | `candy-volume-to-mount` | — | `reshapeCandyVolumeMount` | — |
+| `shared-mount-lease` | — | `reshapeSharedMountLease` | — |
 | `publish-entry-default` | — | `writePublishEntryDefault` | — |
 | `mount-entry-default` | — | `writeMountEntryDefault` | — |
 | `adopt-deployed-volumes` | — | `adoptDeployedVolumes` (project hook) | `true` |

@@ -7,8 +7,9 @@ import (
 
 // TestReshapeCandyVolumeMount proves the mount-point cutover's candy rewrite (D-VOL-1): a candy's
 // `volume:` list becomes its `mount:` map at the same position, its comments kept; a shared store
-// becomes the candy's default mount naming a volume; an exclusive or unmarked one is just a mount
-// point; a `$HOME` path takes the `~/` form; and a deployment's own `volume:` list is untouched.
+// keeps `lease: shared` and becomes the candy's default mount naming the store `<candy>-<key>`; an
+// exclusive or unmarked one is just a mount point, `exclusive` by default; a `$HOME` path takes the
+// `~/` form; and a deployment's own `volume:` list is untouched.
 func TestReshapeCandyVolumeMount(t *testing.T) {
 	src := `comfyui:
   candy:
@@ -43,14 +44,14 @@ comfyui-pod:
         description: An image generator.
         mount:
             # The model store is shared.
-            comfyui-models: {path: /home/user/ComfyUI/models}
+            comfyui-models: {path: /home/user/ComfyUI/models, lease: shared}
             # The application state stays exclusive.
             comfyui: {path: ~/ComfyUI}
             cache: {path: ~/.cache}
         port: [8188]
         default:
             mount:
-                comfyui-models: {name: comfyui-models}
+                comfyui-models: {name: comfyui-comfyui-models}
 comfyui-pod:
     pod:
         from: comfyui
@@ -90,8 +91,8 @@ func TestReshapeCandyVolumeMountMerges(t *testing.T) {
 	got := renderDoc(t, doc)
 	for _, w := range []string{
 		"data: {path: /srv/data, lease: exclusive}",
-		"models: {path: /models}",
-		"models: {name: models}",
+		"models: {path: /models, lease: shared}",
+		"models: {name: app-models}",
 		"publish: {web: {port: 8080}}",
 	} {
 		if !strings.Contains(got, w) {

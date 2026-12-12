@@ -111,6 +111,7 @@ var goHooks = map[string]func(*yaml.Node) bool{
 	"reshapePublishEndpoints":  reshapePublishEndpoints,  // candy port: → provide.endpoint; vm ssh.port/port_auto + resolved_port dropped (reshape_publish_endpoints.go)
 	"reshapePackagingVariant":  reshapePackagingVariant,  // packaging variants/plugins/formats.depends/default_variant → depend + variant{plugin} (reshape_packaging_variant.go)
 	"reshapeCandyVolumeMount":  reshapeCandyVolumeMount,  // candy volume: [{name,path,sharing}] → mount: {name: {path}}; shared → default mount name (reshape_candy_volume_mount.go)
+	"reshapeSharedMountLease":  reshapeSharedMountLease,  // a key-named shared store over a lease-less mount point → lease: shared, <candy>-<key> (reshape_shared_mount_lease.go)
 	"envDefaultToEnvUse":       envDefaultToEnvUse,       // pod template env_default: {K: V} → env: {K: {default: V}} (reshape_env_default.go)
 	"writePublishEntryDefault": writePublishEntryDefault, // D-DEF-6 entry default on a pod/vm deployment with no publish source of its own (reshape_publish_entry_default.go)
 	"writeMountEntryDefault":   writeMountEntryDefault,   // D-DEF-6 entry default on a pod/vm deployment composing a box that declares mount points (reshape_mount_entry_default.go)
