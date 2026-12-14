@@ -118,15 +118,18 @@ var reshapeDroppedStepFields = setOfWords(
 var reshapeAutoStepKey = regexp.MustCompile(`-step-\d+$`)
 
 // reshapeDocDirectives are the document directives this step never reads as an entity: every
-// directive the current #NodeDoc reserves (spec.DocDirectives, generated from the schema), and the
-// retired ones an old config may still carry. `charly migrate` runs this step on every document,
+// directive an old config may carry (the frozen list, kept whole so a word a later schema retires
+// stays a directive here), and every directive the current #NodeDoc reserves (spec.DocDirectives,
+// generated from the schema). `charly migrate` runs this step on every document,
 // current ones included, and the remote-cache auto-migration on every fetched repository, so a
 // current directive whose body happens to look like a node (a `plugin:` keyed by kind words such as
 // `vm:`, D-PLUG-4) must never be reshaped as one.
 var reshapeDocDirectives = setOfWords(append([]string{
-	"version", "defaults", "install_hints",
+	// every directive an old config may carry, frozen, whatever the current schema reserves
+	"version", "repo", "import", "discover", "defaults", "provides", "providers",
+	"compiled_plugins", "context_ignore_baseline", "install_hints", "ovmf_paths",
 	"device_descriptions", "device_patterns", "gpu_vendors", "pci_class_labels",
-	"distro_package_managers", "distro_family_map",
+	"distro_package_managers", "distro_family_map", "ovmf_distro_aliases",
 }, spec.DocDirectives...)...)
 
 func setOfWords(ws ...string) map[string]bool {

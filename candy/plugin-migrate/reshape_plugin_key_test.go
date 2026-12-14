@@ -81,3 +81,33 @@ func TestCurrentDirectivesAreNeverReshaped(t *testing.T) {
 	}
 	assertFile(t, filepath.Join(dir, "charly.yml"), doc)
 }
+
+// TestOldDirectivesStayDirectives: every directive an old config may carry stays a directive for
+// compact-node-form whatever the current schema reserves, so an old document carrying them at its
+// root is never reshaped as an entity.
+func TestOldDirectivesStayDirectives(t *testing.T) {
+	for _, w := range []string{
+		"version", "repo", "import", "discover", "defaults", "provides", "providers",
+		"compiled_plugins", "context_ignore_baseline", "install_hints", "ovmf_paths",
+		"device_descriptions", "device_patterns", "gpu_vendors", "pci_class_labels",
+		"distro_package_managers", "distro_family_map", "ovmf_distro_aliases",
+	} {
+		if !reshapeDocDirectives[w] {
+			t.Errorf("%q is not a directive for compact-node-form", w)
+		}
+	}
+	doc := "" +
+		"providers:\n" +
+		"    verb: [command]\n" +
+		"    kind: [pod]\n" +
+		"ovmf_paths:\n" +
+		"    fedora:\n" +
+		"        secure: [{code: /a, vars: /b}]\n" +
+		"        nonsecure: [{code: /c, vars: /d}]\n"
+	dir := writeProject(t, map[string]string{"charly.yml": doc})
+	var out strings.Builder
+	if _, err := runMigrations(&MigrateContext{Dir: dir, Out: &out}, true); err != nil {
+		t.Fatalf("runMigrations: %v\n%s", err, out.String())
+	}
+	assertFile(t, filepath.Join(dir, "charly.yml"), doc)
+}
