@@ -500,4 +500,14 @@ migrations: [
 		// none.
 		apply: "portRelayToService"
 	},
+	{
+		name:         "plugin-key-to-word"
+		touches_host: true
+		// A `PLUGIN:` ENTRY IS KEYED BY THE PLUGIN'S WORD (DESIGN D-PLUG-4, D-PLUG-1). An entry keyed by
+		// its repository's whole name (`plugin-vm: {repo: opencharly/plugin-vm, …}`) is re-keyed to the
+		// word its `repo` names (`vm:`), its value and digest untouched. A Go hook: the new key comes
+		// from the entry's `repo` field, which `rename_key` cannot read. The local document declares a
+		// project-less `plugin:` list too (D-PLUG-5), so the step also rewrites the per-host document.
+		apply: "pluginKeyToWord"
+	},
 ]
