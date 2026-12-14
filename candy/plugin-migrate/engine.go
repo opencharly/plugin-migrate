@@ -116,6 +116,7 @@ var goHooks = map[string]func(*yaml.Node) bool{
 	"writePublishEntryDefault": writePublishEntryDefault, // D-DEF-6 entry default on a pod/vm deployment with no publish source of its own (reshape_publish_entry_default.go)
 	"writeMountEntryDefault":   writeMountEntryDefault,   // D-DEF-6 entry default on a pod/vm deployment composing a box that declares mount points (reshape_mount_entry_default.go)
 	"portRelayToService":       portRelayToService,       // candy port_relay: list → one relay service entry per port (reshape_port_relay.go)
+	"pluginKeyToWord":          pluginKeyToWord,          // plugin: entries keyed plugin-<word> → the word of their repo (reshape_plugin_key.go)
 }
 
 // projectReshape is what a project hook hands the engine: the transform for the project's own
