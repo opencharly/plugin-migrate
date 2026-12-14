@@ -492,4 +492,12 @@ migrations: [
 		// node yet: the form the adoption step writes, in a document it rewrote in this run or before.
 		apply: "placeAdoptedVolumes"
 	},
+	{
+		name: "port-relay-to-service"
+		// A RELAY IS A SERVICE OF THE CANDY. A candy's `port_relay:` list becomes one `service:` entry
+		// per port running `relay-wrapper <port>` from the socat candy. A Go hook: the value moves from
+		// one list into entries of another. A candy document field only, so the per-host document holds
+		// none.
+		apply: "portRelayToService"
+	},
 ]
