@@ -17,17 +17,18 @@ func TestPortRelayToService(t *testing.T) {
 		"            - name: gw\n" +
 		"              exec: gw\n"})
 	migrateTwice(t, dir, "")
+	// The relay entry lands in the list and the step that follows re-keys the whole map: one
+	// entry per service name, and `enable` is what declaring the service already says.
 	assertFile(t, filepath.Join(dir, "charly.yml"), ""+
 		"gw:\n"+
 		"    candy:\n"+
 		"        service:\n"+
-		"            - name: gw\n"+
-		"              exec: gw\n"+
-		"            - name: relay-18789\n"+
-		"              exec: /usr/local/bin/relay-wrapper 18789\n"+
-		"              restart: always\n"+
-		"              enable: true\n"+
-		"              scope: system\n")
+		"            gw:\n"+
+		"                exec: gw\n"+
+		"            relay-18789:\n"+
+		"                exec: /usr/local/bin/relay-wrapper 18789\n"+
+		"                restart: always\n"+
+		"                scope: system\n")
 }
 
 // TestPortRelayToServiceWritesTheFirstService: a candy with no service gets the list.
