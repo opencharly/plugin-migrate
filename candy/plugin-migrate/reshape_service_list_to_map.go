@@ -30,8 +30,8 @@ import (
 //     dropped: #Service carries no such field, and each has its own replacement in the
 //     document's own shape (`after` ordering, the `log` method, a ready check, a start script).
 //   - `distro`              → REFUSED (panic): a per-`os` service is `os_override`'s, whose
-//     value is the whole `#Content` (§16.1), and that form does not
-//     exist yet; a guess here would pick a per-OS meaning silently.
+//     value is the whole `#Content` (§16.1), and that form is not in the
+//     schema; a guess here would pick a per-OS meaning silently.
 //
 // Idempotent: a `service:` already authored as a MAPPING is untouched. Two list entries with the
 // same `name` (the packaged unit and its exec twin) become one map entry, later fields winning.

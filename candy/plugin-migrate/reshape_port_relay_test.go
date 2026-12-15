@@ -17,9 +17,8 @@ func TestPortRelayToService(t *testing.T) {
 		"            - name: gw\n" +
 		"              exec: gw\n"})
 	migrateTwice(t, dir, "")
-	// The relay entry lands in the list and the service cutover that follows re-keys the whole
-	// map (opencharly/plugin-migrate#85): one entry per service name, and `enable` is what
-	// declaring the service already says.
+	// The relay entry lands in the list and the step that follows re-keys the whole map: one
+	// entry per service name, and `enable` is what declaring the service already says.
 	assertFile(t, filepath.Join(dir, "charly.yml"), ""+
 		"gw:\n"+
 		"    candy:\n"+
