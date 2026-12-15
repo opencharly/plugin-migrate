@@ -515,13 +515,15 @@ migrations: [
 		// A CANDY'S SERVICES ARE ONE MAP KEYED BY NAME (D-SCH-1: the shape is defined once, in
 		// CUE; `#Content.service` is `{[#Name]: #Service}`). A document that writes the list form
 		// is converted: each entry is keyed by its `name`, a packaged unit and its exec twin become
-		// one entry, and the fields `#Service` does not carry are dropped (D-CANDY-3 keeps a
-		// service string init-neutral, so `%(ENV_HOME)s` becomes `$HOME`). Two entries are refused
-		// rather than guessed: a `distro:`-filtered one, whose per-`os` home is `os_override` with
-		// the whole `#Content` (§16.1), and a home-relative `working_directory`, which is not an
-		// #AbsPath. A Go hook: the list→map splice is structural, and no declarative op replaces a
-		// sequence node with a mapping. Project-only: `service:` is authored in a candy, never on
-		// the per-host overlay.
+		// one entry, the fields `#Service` does not carry are dropped, and every `%(ENV_NAME)s`
+		// becomes `$NAME` (D-CANDY-3: a service string is init-neutral). Four cases are refused
+		// rather than guessed: a `distro:`-filtered entry, whose per-`os` home is `os_override`
+		// with the whole `#Content` (§16.1); a home-relative `working_directory`, which is not an
+		// #AbsPath; `enable: false` or `auto_start: false`, a service the candy declares but does
+		// not enable; and a `%(…)s` specifier that is not an environment token, which has no shell
+		// form here. A Go hook: the list→map splice is structural, and no declarative op replaces
+		// a sequence node with a mapping. Project-only: `service:` is authored in a candy, never
+		// on the per-host overlay.
 		apply: "reshapeServiceListToMap"
 	},
 ]

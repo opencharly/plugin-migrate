@@ -15,7 +15,9 @@ import (
 // The map carries what DESIGN's `#Service` carries:
 //   - `name`                → the map KEY.
 //   - `use_packaged`        → dropped: an entry with no `exec` is the unit the OS package ships.
-//   - `enable`, `auto_start` (always `true`) → dropped: declaring a service is enabling it.
+//   - `enable`, `auto_start` → dropped when `true` (declaring a service is enabling it); a
+//     `false` value is REFUSED — the map has no field for a declared service the candy does
+//     not enable.
 //   - `working_directory`   → `working_dir` when it is an absolute path; a home-relative one is
 //     REFUSED (panic) — `working_dir` is an #AbsPath, and the same command
 //     under another directory is a different service.
@@ -23,8 +25,9 @@ import (
 //   - `type: oneshot`       → `restart: never`; any other `type` value is dropped (#Service has
 //     no `type`).
 //   - `stop_timeout`        → a bare count of seconds gains its unit (DESIGN's #Duration).
-//   - `exec`, `env`         → `%(ENV_HOME)s` becomes `$HOME` (D-CANDY-3: a service string is
-//     init-neutral, and `%(…)s` is supervisord's).
+//   - `exec`, `env`         → every `%(ENV_NAME)s` becomes `$NAME` (D-CANDY-3: a service string
+//     is init-neutral); any other `%(…)s` specifier is REFUSED, as it is supervisord's and has no
+//     shell form here.
 //   - `after`               → a `.target` suffix is dropped (#NameSet holds words).
 //   - `priority`, `stdout`, `start_sec`, `start_retry`, `exit_code`, `wait_for`, `kind`,
 //     `events`, `before`, `wanted_by`, `overrides`, `exec_start_pre`, `exec_start_post` →
