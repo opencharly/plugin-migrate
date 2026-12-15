@@ -193,14 +193,18 @@ func serviceEntryBody(name string, entry *yaml.Node) *yaml.Node {
 	return body
 }
 
-// envToken matches supervisord's environment token, `%(ENV_NAME)s`.
-var envToken = regexp.MustCompile(`%\(ENV_([A-Za-z_][A-Za-z0-9_]*)\)s`)
+// envToken matches supervisord's environment token, `%(ENV_NAME)s`; anySpecifier matches every
+// `%(…)s` specifier a service string might carry.
+var (
+	envToken     = regexp.MustCompile(`%\(ENV_([A-Za-z_][A-Za-z0-9_]*)\)s`)
+	anySpecifier = regexp.MustCompile(`%\([^)]*\)s`)
+)
 
 // initNeutral rewrites every environment token to the shell form every init reads, and refuses
 // any other `%(…)s` specifier: a service string is init-neutral (D-CANDY-3), and a supervisord
 // token this hook cannot express is a service whose command would change silently.
 func initNeutral(name, where, s string) string {
-	if rest := regexp.MustCompile(`%\([^)]*\)s`).FindAllString(s, -1); rest != nil {
+	if rest := anySpecifier.FindAllString(s, -1); rest != nil {
 		for _, tok := range rest {
 			if !envToken.MatchString(tok) {
 				panic(fmt.Sprintf("cannot migrate service %q: %s carries the supervisord specifier %s, and a service string is init-neutral (D-CANDY-3). Rewrite it as the shell form the init reads, then re-run `charly migrate`.", name, where, tok))
