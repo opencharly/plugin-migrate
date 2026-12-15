@@ -2,6 +2,7 @@ package migrate
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -123,11 +124,11 @@ func serviceEntryBody(name string, entry *yaml.Node) *yaml.Node {
 		case "name":
 			// the map key
 		case "exec":
-			setMappingField(body, "exec", scalarNode(homeNeutral(v.Value)))
+			setMappingField(body, "exec", scalarNode(initNeutral(name, "exec", v.Value)))
 		case "env":
 			env := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
 			for j := 0; j+1 < len(v.Content); j += 2 {
-				env.Content = append(env.Content, scalarNode(v.Content[j].Value), scalarNode(homeNeutral(v.Content[j+1].Value)))
+				env.Content = append(env.Content, scalarNode(v.Content[j].Value), scalarNode(initNeutral(name, "env "+v.Content[j].Value, v.Content[j+1].Value)))
 			}
 			setMappingField(body, "env", env)
 		case "restart":
@@ -144,7 +145,7 @@ func serviceEntryBody(name string, entry *yaml.Node) *yaml.Node {
 		case "working_directory":
 			w := v.Value
 			if !strings.HasPrefix(w, "/") {
-				panic(fmt.Sprintf("cannot migrate service %q: `working_directory: %s` is home-relative, and `working_dir` is an absolute path (#AbsPath); the same command under another directory is a different service. Rewrite the entry as `exec: sh -c 'cd %s && exec <command>'` first, then re-run `charly migrate`.", name, w, homeNeutral(w)))
+				panic(fmt.Sprintf("cannot migrate service %q: `working_directory: %s` is home-relative, and `working_dir` is an absolute path (#AbsPath); the same command under another directory is a different service. Rewrite the entry as `exec: sh -c 'cd %s && exec <command>'` first, then re-run `charly migrate`.", name, w, initNeutral(name, "working_directory", w)))
 			}
 			setMappingField(body, "working_dir", scalarNode(w))
 		case "stop_timeout":
@@ -170,7 +171,13 @@ func serviceEntryBody(name string, entry *yaml.Node) *yaml.Node {
 			setMappingField(body, "user", scalarNode(v.Value))
 		case "scope":
 			setMappingField(body, "scope", scalarNode(v.Value))
-		case "use_packaged", "enable", "auto_start", "priority", "stdout", "start_sec",
+		case "enable", "auto_start":
+			// Declaring a service IS enabling it, so the true value carries no information; a
+			// false one says something the map cannot, and is refused rather than dropped.
+			if v.Value == "false" {
+				panic(fmt.Sprintf("cannot migrate service %q: `%s: false` declares a service the candy does not enable, and the map has no field for that. Remove the entry, or enable it, then re-run `charly migrate`.", name, k.Value))
+			}
+		case "use_packaged", "priority", "stdout", "start_sec",
 			"start_retry", "exit_code", "wait_for", "kind", "events", "before", "wanted_by",
 			"overrides", "exec_start_pre", "exec_start_post":
 			// dropped: the release has no such field (see the file comment).
@@ -186,8 +193,22 @@ func serviceEntryBody(name string, entry *yaml.Node) *yaml.Node {
 	return body
 }
 
-// homeNeutral rewrites supervisord's home token to the shell form every init reads (D-CANDY-3).
-func homeNeutral(s string) string { return strings.ReplaceAll(s, "%(ENV_HOME)s", "$HOME") }
+// envToken matches supervisord's environment token, `%(ENV_NAME)s`.
+var envToken = regexp.MustCompile(`%\(ENV_([A-Za-z_][A-Za-z0-9_]*)\)s`)
+
+// initNeutral rewrites every environment token to the shell form every init reads, and refuses
+// any other `%(…)s` specifier: a service string is init-neutral (D-CANDY-3), and a supervisord
+// token this hook cannot express is a service whose command would change silently.
+func initNeutral(name, where, s string) string {
+	if rest := regexp.MustCompile(`%\([^)]*\)s`).FindAllString(s, -1); rest != nil {
+		for _, tok := range rest {
+			if !envToken.MatchString(tok) {
+				panic(fmt.Sprintf("cannot migrate service %q: %s carries the supervisord specifier %s, and a service string is init-neutral (D-CANDY-3). Rewrite it as the shell form the init reads, then re-run `charly migrate`.", name, where, tok))
+			}
+		}
+	}
+	return envToken.ReplaceAllString(s, "$$$1")
+}
 
 // setMappingField sets key on a mapping node, replacing an existing value in place.
 func setMappingField(m *yaml.Node, key string, val *yaml.Node) {

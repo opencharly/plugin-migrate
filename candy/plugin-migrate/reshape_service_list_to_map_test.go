@@ -183,6 +183,26 @@ service:
 		}
 	})
 
+	t.Run("every environment token becomes its shell form, and another specifier is refused", func(t *testing.T) {
+		out, _ := run(t, `
+service:
+  - name: svc
+    exec: "%(ENV_HOME)s/bin/svc --path %(ENV_PATH)s"
+`)
+		if !strings.Contains(out, "$HOME/bin/svc --path $PATH") {
+			t.Errorf("the environment tokens were not rewritten:\n%s", out)
+		}
+		assertPanic(t, "%(program_name)s", func() {
+			run(t, "service:\n  - name: svc\n    exec: \"%(program_name)s --x\"\n")
+		})
+	})
+
+	t.Run("a service the candy does not enable is refused, not enabled", func(t *testing.T) {
+		assertPanic(t, "enable: false", func() {
+			run(t, "service:\n  - name: svc\n    exec: /bin/svc\n    enable: false\n")
+		})
+	})
+
 	t.Run("a map keyed by name is left alone", func(t *testing.T) {
 		in := "service:\n  sshd:\n    exec: /usr/bin/sshd -D\n"
 		if _, changed := run(t, in); changed {
