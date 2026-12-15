@@ -8,9 +8,9 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// TestServiceListToMap covers the retired list form moving onto DESIGN's map: the key, the
-// merged packaged twin, every admitted field, every drop, the home rewrite, idempotence, and the
-// two refusals.
+// TestServiceListToMap covers a service list converting to DESIGN's map: the key, the merged
+// packaged twin, every field the map carries, every field it does not, the home rewrite,
+// idempotence, and the two refusals.
 func TestServiceListToMap(t *testing.T) {
 	run := func(t *testing.T, in string) (string, bool) {
 		t.Helper()
@@ -51,7 +51,7 @@ service:
 			}
 		}
 		if strings.Contains(out, "working_directory") {
-			t.Errorf("the retired working_directory survived:\n%s", out)
+			t.Errorf("working_directory survived:\n%s", out)
 		}
 	})
 
@@ -72,7 +72,7 @@ service:
 			t.Errorf("the exec twin's body was lost:\n%s", out)
 		}
 		if strings.Contains(out, "use_packaged") || strings.Contains(out, "enable") {
-			t.Errorf("a retired field survived:\n%s", out)
+			t.Errorf("a dropped field survived:\n%s", out)
 		}
 	})
 
@@ -168,7 +168,7 @@ service:
 		}
 	})
 
-	t.Run("the start hooks are dropped with the other retired knobs", func(t *testing.T) {
+	t.Run("the start hooks are dropped with the fields #Service does not carry", func(t *testing.T) {
 		out, _ := run(t, `
 service:
   - name: k3s
