@@ -9,8 +9,8 @@ import (
 )
 
 // TestServiceListToMap covers a service list converting to DESIGN's map: the key, the merged
-// packaged twin, every field the map carries, every field it does not, the home rewrite,
-// idempotence, and the two refusals.
+// packaged twin, every field the map carries, every field it does not, the environment-token
+// rewrite, idempotence, and each refusal the reshape makes.
 func TestServiceListToMap(t *testing.T) {
 	run := func(t *testing.T, in string) (string, bool) {
 		t.Helper()
