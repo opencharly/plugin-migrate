@@ -512,18 +512,16 @@ migrations: [
 	},
 	{
 		name: "service-list-to-map"
-		// A CANDY'S SERVICES ARE ONE MAP KEYED BY NAME (opencharly/spec v0.2026349.1447;
-		// opencharly/spec#665, #690). The retired form is a LIST of #CandyService entries —
-		// `- name: sshd`, `exec:`, `use_packaged:`, `enable:`, `priority:`, … — whose field set
-		// the release no longer carries. The map keys each entry by its own `name`, merges a
-		// packaged unit with its `exec` twin (two entries, one name), and keeps the fields the
-		// release admits, renamed where DESIGN spells them differently (`working_dir`,
-		// `restart: never|on_failure`). It refuses, with a diagnostic, the two entries it cannot
-		// represent: a `distro:`-filtered one, whose per-`os` home is opencharly/spec#666, and a
-		// home-relative `working_directory`, which cannot become an absolute path without
-		// changing the command. A Go hook: the list→map splice is structural, and no declarative
-		// op can replace a sequence node with a mapping. Project-only: `service:` is authored in
-		// a candy, never on the per-host overlay.
+		// A CANDY'S SERVICES ARE ONE MAP KEYED BY NAME (D-SCH-1: the shape is defined once, in
+		// CUE; `#Content.service` is `{[#Name]: #Service}`). A document that writes the list form
+		// is converted: each entry is keyed by its `name`, a packaged unit and its exec twin become
+		// one entry, and the fields `#Service` does not carry are dropped (D-CANDY-3 keeps a
+		// service string init-neutral, so `%(ENV_HOME)s` becomes `$HOME`). Two entries are refused
+		// rather than guessed: a `distro:`-filtered one, whose per-`os` home is `os_override` with
+		// the whole `#Content` (§16.1), and a home-relative `working_directory`, which is not an
+		// #AbsPath. A Go hook: the list→map splice is structural, and no declarative op replaces a
+		// sequence node with a mapping. Project-only: `service:` is authored in a candy, never on
+		// the per-host overlay.
 		apply: "reshapeServiceListToMap"
 	},
 ]

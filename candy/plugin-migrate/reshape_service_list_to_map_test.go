@@ -91,7 +91,7 @@ service:
 		}
 	})
 
-	t.Run("type oneshot becomes restart never, and the retired knobs are dropped", func(t *testing.T) {
+	t.Run("type oneshot becomes restart never, and the fields #Service does not carry are dropped", func(t *testing.T) {
 		out, _ := run(t, `
 service:
   - name: prep
@@ -183,7 +183,7 @@ service:
 	})
 
 	t.Run("a distro-filtered entry is refused with its home named", func(t *testing.T) {
-		assertPanic(t, "opencharly/spec#666", func() {
+		assertPanic(t, "os_override", func() {
 			run(t, "service:\n  - name: buildkit\n    use_packaged: buildkit.service\n    distro: [arch]\n")
 		})
 	})

@@ -7,35 +7,34 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// reshape_service_list_to_map.go — a candy's `service:` moves from the retired LIST of
-// #CandyService entries (`- name: sshd`, `exec:`, `use_packaged:`, …) to DESIGN's MAP keyed by
-// the service's own name (opencharly/spec v0.2026349.1447; opencharly/spec#665 and #690).
+// reshape_service_list_to_map.go — a candy's `service:` is a MAP keyed by each service's name
+// (DESIGN.cue `#Content.service: {[#Name]: #Service}`; D-SCH-1 has the shape defined once, in CUE),
+// and a document that writes the list form (`- name: sshd`) is converted to it.
 //
-// What the released schema admits, and what this hook does with each retired field:
+// The map carries what DESIGN's `#Service` carries:
 //   - `name`                → the map KEY.
-//   - `use_packaged`        → dropped: an entry with no `exec` IS the unit the OS package ships.
-//   - `enable`, `auto_start` (authored only as `true`) → dropped: declaring a service is enabling it.
+//   - `use_packaged`        → dropped: an entry with no `exec` is the unit the OS package ships.
+//   - `enable`, `auto_start` (always `true`) → dropped: declaring a service is enabling it.
 //   - `working_directory`   → `working_dir` when it is an absolute path; a home-relative one is
-//     REFUSED (panic) — it cannot become an #AbsPath without changing
-//     the command it runs.
+//     REFUSED (panic) — `working_dir` is an #AbsPath, and the same command
+//     under another directory is a different service.
 //   - `restart`             → `no`→`never`, `on-failure`→`on_failure`, `always` unchanged.
-//   - `type: oneshot`       → `restart: never`; any other `type` value is dropped (only
-//     `oneshot` is authored anywhere; DESIGN's #Service has no `type`).
-//   - `stop_timeout`        → a bare int becomes `<n>s` (DESIGN's #Duration).
-//   - `exec`, `env`         → `%(ENV_HOME)s` becomes `$HOME` (D-CANDY-3: a candy never names
-//     an init system, and `%(…)s` is supervisord's).
-//   - `after`               → a `.target` suffix is dropped (DESIGN's #NameSet holds words).
+//   - `type: oneshot`       → `restart: never`; any other `type` value is dropped (#Service has
+//     no `type`).
+//   - `stop_timeout`        → a bare count of seconds gains its unit (DESIGN's #Duration).
+//   - `exec`, `env`         → `%(ENV_HOME)s` becomes `$HOME` (D-CANDY-3: a service string is
+//     init-neutral, and `%(…)s` is supervisord's).
+//   - `after`               → a `.target` suffix is dropped (#NameSet holds words).
 //   - `priority`, `stdout`, `start_sec`, `start_retry`, `exit_code`, `wait_for`, `kind`,
-//     `events`, `before`, `wanted_by`, `overrides` → dropped: the release has no such field,
-//     and each has a replacement the authored documents take in opencharly/spec#665's content
-//     leg (`after` ordering, the `log` method, a ready check, a start script).
-//   - `distro`              → REFUSED (panic): the per-`os` form is opencharly/spec#666, which
-//     adds `os_override` with the whole #Content; guessing a home for
-//     it here would pick a per-OS meaning the schema does not yet carry.
+//     `events`, `before`, `wanted_by`, `overrides`, `exec_start_pre`, `exec_start_post` →
+//     dropped: #Service carries no such field, and each has its own replacement in the
+//     document's own shape (`after` ordering, the `log` method, a ready check, a start script).
+//   - `distro`              → REFUSED (panic): a per-`os` service is `os_override`'s, whose
+//     value is the whole `#Content` (§16.1), and that form does not
+//     exist yet; a guess here would pick a per-OS meaning silently.
 //
 // Idempotent: a `service:` already authored as a MAPPING is untouched. Two list entries with the
-// same `name` (the packaged unit and its exec twin) merge into one map entry, later fields
-// winning — the twin's body is what the map keeps.
+// same `name` (the packaged unit and its exec twin) become one map entry, later fields winning.
 func reshapeServiceListToMap(doc *yaml.Node) bool {
 	root := doc
 	if root.Kind == yaml.DocumentNode && len(root.Content) > 0 {
@@ -60,7 +59,7 @@ func reshapeServiceListToMapRec(n *yaml.Node) bool {
 		for i := 0; i+1 < len(n.Content); i += 2 {
 			key, val := n.Content[i], n.Content[i+1]
 			// `service:` is a candy's own field: a MAPPING keyed by name is the current form
-			// and is left alone; a SEQUENCE of named entries is the retired form this moves.
+			// and is left alone; a SEQUENCE of named entries is the list form this hook converts.
 			// Every other `service:` (a check verb's input, a deploy's service probe) is a
 			// mapping or scalar and never a sequence of `name:` entries.
 			if key.Value == "service" && val.Kind == yaml.SequenceNode && isServiceEntryList(val) {
@@ -76,7 +75,7 @@ func reshapeServiceListToMapRec(n *yaml.Node) bool {
 }
 
 // isServiceEntryList reports whether every element is a mapping carrying a scalar `name` — the
-// shape of the retired #CandyService list, and never the shape of any other `service:` value.
+// shape of a service list, and never the shape of any other `service:` value.
 func isServiceEntryList(seq *yaml.Node) bool {
 	if len(seq.Content) == 0 {
 		return false
@@ -111,10 +110,10 @@ func serviceListToMap(seq *yaml.Node) *yaml.Node {
 	return out
 }
 
-// serviceEntryBody converts one retired list entry into the body DESIGN's #Service carries.
+// serviceEntryBody converts one list entry into the body DESIGN's #Service carries.
 func serviceEntryBody(name string, entry *yaml.Node) *yaml.Node {
 	if hasDirectKey(entry, "distro") {
-		panic(fmt.Sprintf("cannot migrate service %q: it carries `distro:`, whose per-`os` home is opencharly/spec#666 (`os_override` with the whole #Content) and does not exist at the release that retired the list. Leave this document un-migrated until #666 lands, and then move the entry under `os_override:` by hand.", name))
+		panic(fmt.Sprintf("cannot migrate service %q: it carries `distro:`, and a per-`os` service belongs under `os_override:` with the whole `#Content` (§16.1), which the schema does not carry yet. Move this entry under `os_override:` when it does.", name))
 	}
 	body := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
 	oneshot := false
@@ -145,11 +144,11 @@ func serviceEntryBody(name string, entry *yaml.Node) *yaml.Node {
 		case "working_directory":
 			w := v.Value
 			if !strings.HasPrefix(w, "/") {
-				panic(fmt.Sprintf("cannot migrate service %q: `working_directory: %s` is home-relative, and `working_dir` is an absolute path — the same command under a different form would run in the wrong directory. Rewrite the entry as `exec: sh -c 'cd %s && exec <command>'` first, then re-run `charly migrate`.", name, w, homeNeutral(w)))
+				panic(fmt.Sprintf("cannot migrate service %q: `working_directory: %s` is home-relative, and `working_dir` is an absolute path (#AbsPath); the same command under another directory is a different service. Rewrite the entry as `exec: sh -c 'cd %s && exec <command>'` first, then re-run `charly migrate`.", name, w, homeNeutral(w)))
 			}
 			setMappingField(body, "working_dir", scalarNode(w))
 		case "stop_timeout":
-			// DESIGN's #Duration needs its unit; the retired field took a bare count of seconds,
+			// DESIGN's #Duration needs its unit; the list form writes a bare count of seconds,
 			// quoted or not.
 			if isDigits(v.Value) {
 				setMappingField(body, "stop_timeout", scalarNode(v.Value+"s"))
@@ -202,7 +201,7 @@ func setMappingField(m *yaml.Node, key string, val *yaml.Node) {
 }
 
 // hasDirectKey reports whether a mapping carries a direct child of that name, whatever its value's
-// kind (a retired `distro:` is authored as a list).
+// kind (a `distro:` is authored as a list).
 func hasDirectKey(m *yaml.Node, key string) bool {
 	for i := 0; i+1 < len(m.Content); i += 2 {
 		if m.Content[i].Value == key {
