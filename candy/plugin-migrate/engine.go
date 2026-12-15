@@ -114,6 +114,7 @@ var goHooks = map[string]func(*yaml.Node) bool{
 	"envDefaultToEnvUse":       envDefaultToEnvUse,       // pod template env_default: {K: V} → env: {K: {default: V}} (reshape_env_default.go)
 	"writePublishEntryDefault": writePublishEntryDefault, // D-DEF-6 entry default on a pod/vm deployment with no publish source of its own (reshape_publish_entry_default.go)
 	"writeMountEntryDefault":   writeMountEntryDefault,   // D-DEF-6 entry default on a pod/vm deployment composing a box that declares mount points (reshape_mount_entry_default.go)
+	"reshapeServiceListToMap":  reshapeServiceListToMap,  // candy service: list of #CandyService entries → DESIGN's map keyed by name (opencharly/spec#665)
 }
 
 // projectReshape is what a project hook hands the engine: the transform for the project's own

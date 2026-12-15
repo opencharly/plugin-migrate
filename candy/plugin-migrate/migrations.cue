@@ -440,4 +440,20 @@ migrations: [
 		// overlay's entries are charly-written state.
 		apply: "writeMountEntryDefault"
 	},
+	{
+		name: "service-list-to-map"
+		// A CANDY'S SERVICES ARE ONE MAP KEYED BY NAME (opencharly/spec v0.2026349.1447;
+		// opencharly/spec#665, #690). The retired form is a LIST of #CandyService entries —
+		// `- name: sshd`, `exec:`, `use_packaged:`, `enable:`, `priority:`, … — whose field set
+		// the release no longer carries. The map keys each entry by its own `name`, merges a
+		// packaged unit with its `exec` twin (two entries, one name), and keeps the fields the
+		// release admits, renamed where DESIGN spells them differently (`working_dir`,
+		// `restart: never|on_failure`). It refuses, with a diagnostic, the two entries it cannot
+		// represent: a `distro:`-filtered one, whose per-`os` home is opencharly/spec#666, and a
+		// home-relative `working_directory`, which cannot become an absolute path without
+		// changing the command. A Go hook: the list→map splice is structural, and no declarative
+		// op can replace a sequence node with a mapping. Project-only: `service:` is authored in
+		// a candy, never on the per-host overlay.
+		apply: "reshapeServiceListToMap"
+	},
 ]
