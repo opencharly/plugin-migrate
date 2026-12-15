@@ -183,6 +183,18 @@ service:
 		}
 	})
 
+	t.Run("an absolute working_directory is rewritten like every other service string", func(t *testing.T) {
+		out, _ := run(t, `
+service:
+  - name: svc
+    exec: /bin/svc
+    working_directory: /opt/%(ENV_NAME)s/data
+`)
+		if !strings.Contains(out, "working_dir: /opt/$NAME/data") {
+			t.Errorf("an absolute working_directory kept its specifier:\n%s", out)
+		}
+	})
+
 	t.Run("every environment token becomes its shell form, and another specifier is refused", func(t *testing.T) {
 		out, _ := run(t, `
 service:

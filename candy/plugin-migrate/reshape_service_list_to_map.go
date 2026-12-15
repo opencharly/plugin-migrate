@@ -150,7 +150,7 @@ func serviceEntryBody(name string, entry *yaml.Node) *yaml.Node {
 			if !strings.HasPrefix(w, "/") {
 				panic(fmt.Sprintf("cannot migrate service %q: `working_directory: %s` is home-relative, and `working_dir` is an absolute path (#AbsPath); the same command under another directory is a different service. Rewrite the entry as `exec: sh -c 'cd %s && exec <command>'` first, then re-run `charly migrate`.", name, w, initNeutral(name, "working_directory", w)))
 			}
-			setMappingField(body, "working_dir", scalarNode(w))
+			setMappingField(body, "working_dir", scalarNode(initNeutral(name, "working_directory", w)))
 		case "stop_timeout":
 			// DESIGN's #Duration needs its unit; the list form writes a bare count of seconds,
 			// quoted or not.
