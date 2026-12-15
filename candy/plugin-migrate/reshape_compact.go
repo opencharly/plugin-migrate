@@ -32,6 +32,8 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/opencharly/spec/spec"
 )
 
 // ---- frozen pre-cutover vocabulary ----
@@ -115,14 +117,20 @@ var reshapeDroppedStepFields = setOfWords(
 
 var reshapeAutoStepKey = regexp.MustCompile(`-step-\d+$`)
 
-// the pre-cutover reserved document directives (frozen; matches the stable
-// #NodeDoc set — new directives added later never appear in an old config).
-var reshapeDocDirectives = setOfWords(
+// reshapeDocDirectives are the document directives this step never reads as an entity: every
+// directive an old config may carry (the frozen list, kept whole so a word a later schema retires
+// stays a directive here), and every directive the current #NodeDoc reserves (spec.DocDirectives,
+// generated from the schema). `charly migrate` runs this step on every document,
+// current ones included, and the remote-cache auto-migration on every fetched repository, so a
+// current directive whose body happens to look like a node (a `plugin:` keyed by kind words such as
+// `vm:`, D-PLUG-4) must never be reshaped as one.
+var reshapeDocDirectives = setOfWords(append([]string{
+	// every directive an old config may carry, frozen, whatever the current schema reserves
 	"version", "repo", "import", "discover", "defaults", "provides", "providers",
 	"compiled_plugins", "context_ignore_baseline", "install_hints", "ovmf_paths",
 	"device_descriptions", "device_patterns", "gpu_vendors", "pci_class_labels",
 	"distro_package_managers", "distro_family_map", "ovmf_distro_aliases",
-)
+}, spec.DocDirectives...)...)
 
 func setOfWords(ws ...string) map[string]bool {
 	m := make(map[string]bool, len(ws))
@@ -165,7 +173,7 @@ func compactNodeForm(doc *yaml.Node) bool {
 		if !reshapeLooksLikeEntity(val) {
 			continue
 		}
-		c, err := reshapeCompactEntity(name, val)
+		c, err := reshapeCompactEntity(val)
 		if err != nil {
 			panic(fmt.Sprintf("compact-node-form migration: entity %q: %v", name, err))
 		}
@@ -206,7 +214,7 @@ func reshapeClassify(k string, v *yaml.Node) (string, error) {
 }
 
 // reshapeCompactEntity folds one entity's children into its kind value in place.
-func reshapeCompactEntity(name string, val *yaml.Node) (bool, error) {
+func reshapeCompactEntity(val *yaml.Node) (bool, error) {
 	// ALREADY-COMPACT NO-OP. The engine runs every step unconditionally (there is
 	// no version gate), so this reshaper is replayed against documents that are
 	// already in the post-cutover compact grammar. An entity is compact when its
@@ -283,7 +291,7 @@ func reshapeCompactEntity(name string, val *yaml.Node) (bool, error) {
 			planSeq.Content = append(planSeq.Content, v)
 			changed = true
 		case "member":
-			mc, err := reshapeCompactEntity(k, v)
+			mc, err := reshapeCompactEntity(v)
 			if err != nil {
 				return false, fmt.Errorf("member %q: %w", k, err)
 			}

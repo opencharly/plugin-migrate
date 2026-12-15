@@ -31,10 +31,12 @@ func reshapeCandyVolumeMount(doc *yaml.Node) bool {
 	if root.Kind == yaml.DocumentNode && len(root.Content) > 0 {
 		root = root.Content[0]
 	}
-	return reshapeCandyVolumeMountRec(root)
+	return reshapeCandyVolumeMountRec(root, "")
 }
 
-func reshapeCandyVolumeMountRec(n *yaml.Node) bool {
+// reshapeCandyVolumeMountRec walks the document; owner is the name of the node whose mapping n is,
+// so a candy body knows its own node name.
+func reshapeCandyVolumeMountRec(n *yaml.Node, owner string) bool {
 	if n == nil {
 		return false
 	}
@@ -42,17 +44,17 @@ func reshapeCandyVolumeMountRec(n *yaml.Node) bool {
 	switch n.Kind {
 	case yaml.DocumentNode, yaml.SequenceNode:
 		for _, c := range n.Content {
-			if reshapeCandyVolumeMountRec(c) {
+			if reshapeCandyVolumeMountRec(c, owner) {
 				changed = true
 			}
 		}
 	case yaml.MappingNode:
 		for i := 0; i+1 < len(n.Content); i += 2 {
 			key, val := n.Content[i], n.Content[i+1]
-			if key.Value == "candy" && val.Kind == yaml.MappingNode && candyVolumeToMount(val) {
+			if key.Value == "candy" && val.Kind == yaml.MappingNode && candyVolumeToMount(val, owner) {
 				changed = true
 			}
-			if reshapeCandyVolumeMountRec(val) {
+			if reshapeCandyVolumeMountRec(val, key.Value) {
 				changed = true
 			}
 		}
@@ -61,8 +63,10 @@ func reshapeCandyVolumeMountRec(n *yaml.Node) bool {
 }
 
 // candyVolumeToMount rewrites one candy body's direct `volume:` list in place, at the list's
-// position, merging into a `mount:` the body already has without overwriting an entry of it.
-func candyVolumeToMount(body *yaml.Node) bool {
+// position, merging into a `mount:` the body already has without overwriting an entry of it. A
+// `sharing: shared` item's mount point takes `lease: shared`, and the candy's default mount names
+// the store `<candy>-<key>`, so only the boxes composing this candy share it.
+func candyVolumeToMount(body *yaml.Node, candy string) bool {
 	vi := childMappingIndex(body, "volume")
 	if vi < 0 || body.Content[vi+1].Kind != yaml.SequenceNode {
 		return false
@@ -89,12 +93,13 @@ func candyVolumeToMount(body *yaml.Node) bool {
 		point := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map", Style: yaml.FlowStyle}
 		point.Content = append(point.Content,
 			scalar("path"), scalar(homeRelative(path.Value)))
+		if s := mappingValue(item, "sharing"); s != nil && s.Value == "shared" {
+			point.Content = append(point.Content, scalar("lease"), scalar("shared"))
+			shared = append(shared, name.Value)
+		}
 		key := scalar(name.Value)
 		key.HeadComment = item.HeadComment
 		mount.Content = append(mount.Content, key, point)
-		if s := mappingValue(item, "sharing"); s != nil && s.Value == "shared" {
-			shared = append(shared, name.Value)
-		}
 	}
 
 	// The `volume:` key becomes `mount:` at its own position, keeping its comments; a `mount:`
@@ -108,22 +113,32 @@ func candyVolumeToMount(body *yaml.Node) bool {
 	body.Content[vi].Value = "mount"
 	body.Content[vi+1] = mount
 
-	for _, name := range shared {
-		addDefaultMountName(body, name)
+	for _, key := range shared {
+		addDefaultMountName(body, key, sharedStoreName(candy, key))
 	}
 	return true
 }
 
-// addDefaultMountName adds `default: {mount: {<name>: {name: <name>}}}` to a candy body, creating
+// sharedStoreName is the store a candy's shared mount point names: `<candy>-<key>`, so two candies
+// that declare the same key never mount one store by accident. A candy with no node name (a body
+// read alone) keeps the key.
+func sharedStoreName(candy, key string) string {
+	if candy == "" {
+		return key
+	}
+	return candy + "-" + key
+}
+
+// addDefaultMountName adds `default: {mount: {<key>: {name: <store>}}}` to a candy body, creating
 // the `default:` and its `mount:` as needed and leaving an entry already there untouched.
-func addDefaultMountName(body *yaml.Node, name string) {
+func addDefaultMountName(body *yaml.Node, key, store string) {
 	mounts := ensureMapping(ensureMapping(body, "default"), "mount")
-	if mappingHasKey(mounts, name) {
+	if mappingHasKey(mounts, key) {
 		return
 	}
 	entry := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map", Style: yaml.FlowStyle}
-	entry.Content = append(entry.Content, scalar("name"), scalar(name))
-	mounts.Content = append(mounts.Content, scalar(name), entry)
+	entry.Content = append(entry.Content, scalar("name"), scalar(store))
+	mounts.Content = append(mounts.Content, scalar(key), entry)
 }
 
 // homeRelative writes a `$HOME` prefix as the guest path's `~/` form; any other path is unchanged.

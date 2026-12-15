@@ -52,7 +52,7 @@ func unrollGroupDeployRec(n *yaml.Node) bool {
 			}
 		}
 	}
-	if n != nil && n.Kind == yaml.MappingNode {
+	if n.Kind == yaml.MappingNode {
 		for i := 0; i+1 < len(n.Content); i += 2 {
 			if n.Content[i].Value == "group" && n.Content[i+1].Kind == yaml.MappingNode {
 				if unrollOneGroup(n, i) {

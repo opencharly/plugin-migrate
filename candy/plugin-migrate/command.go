@@ -10,6 +10,7 @@ import (
 	"github.com/opencharly/sdk"
 	"github.com/opencharly/sdk/kit"
 	"github.com/opencharly/spec/hostenv"
+	"github.com/opencharly/spec/spec"
 )
 
 // command.go — the `charly migrate` CLI grammar this plugin owns. runMigrateCLI backs
@@ -53,6 +54,7 @@ func runMigrateCLI(args []string) error {
 	// decides which one its transform runs against.
 	hostDeployPath := ""
 	hostRuntimePath := ""
+	hostUnitsDir := ""
 	if !cmd.ProjectOnly {
 		if hostDeployPath, err = kit.DefaultDeployConfigPath(); err != nil {
 			return err
@@ -60,8 +62,11 @@ func runMigrateCLI(args []string) error {
 		if hostRuntimePath, err = hostenv.RuntimeConfigPath(); err != nil {
 			return err
 		}
+		if hostUnitsDir, err = spec.QuadletDir(); err != nil {
+			return err
+		}
 	}
-	ctx := &MigrateContext{Dir: dir, HostDeployPath: hostDeployPath, HostRuntimePath: hostRuntimePath, DryRun: cmd.DryRun, Out: out}
+	ctx := &MigrateContext{Dir: dir, HostDeployPath: hostDeployPath, HostRuntimePath: hostRuntimePath, HostUnitsDir: hostUnitsDir, DryRun: cmd.DryRun, Out: out}
 	if _, err := runMigrations(ctx, cmd.ProjectOnly); err != nil {
 		return err
 	}

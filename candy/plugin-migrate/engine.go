@@ -111,9 +111,12 @@ var goHooks = map[string]func(*yaml.Node) bool{
 	"reshapePublishEndpoints":  reshapePublishEndpoints,  // candy port: → provide.endpoint; vm ssh.port/port_auto + resolved_port dropped (reshape_publish_endpoints.go)
 	"reshapePackagingVariant":  reshapePackagingVariant,  // packaging variants/plugins/formats.depends/default_variant → depend + variant{plugin} (reshape_packaging_variant.go)
 	"reshapeCandyVolumeMount":  reshapeCandyVolumeMount,  // candy volume: [{name,path,sharing}] → mount: {name: {path}}; shared → default mount name (reshape_candy_volume_mount.go)
+	"reshapeSharedMountLease":  reshapeSharedMountLease,  // a key-named shared store over a lease-less mount point → lease: shared, <candy>-<key> (reshape_shared_mount_lease.go)
 	"envDefaultToEnvUse":       envDefaultToEnvUse,       // pod template env_default: {K: V} → env: {K: {default: V}} (reshape_env_default.go)
 	"writePublishEntryDefault": writePublishEntryDefault, // D-DEF-6 entry default on a pod/vm deployment with no publish source of its own (reshape_publish_entry_default.go)
 	"writeMountEntryDefault":   writeMountEntryDefault,   // D-DEF-6 entry default on a pod/vm deployment composing a box that declares mount points (reshape_mount_entry_default.go)
+	"portRelayToService":       portRelayToService,       // candy port_relay: list → one relay service entry per port (reshape_port_relay.go)
+	"pluginKeyToWord":          pluginKeyToWord,          // plugin: entries keyed plugin-<word> → the word of their repo (reshape_plugin_key.go)
 	"reshapeServiceListToMap":  reshapeServiceListToMap,  // candy service: list of #CandyService entries → DESIGN's map keyed by name (opencharly/spec#665)
 }
 
@@ -133,6 +136,9 @@ type projectReshape struct {
 var projectHooks = map[string]func(*MigrateContext) (projectReshape, error){
 	"defaultsToLocalSection":    defaultsToLocalSection,    // defaults: build/operations tunables → the local document's section: (reshape_defaults_homes.go)
 	"defaultsToDefaultAndBoxes": defaultsToDefaultAndBoxes, // defaults: registry → default.image_registry; box fields → each box (reshape_defaults_homes.go)
+	"adoptDeployedVolumes":      adoptDeployedVolumes,      // the named volumes a deployed unit mounts → mount.<key>.name in the per-host document (reshape_adopt_deployed_volumes.go)
+	"deployVolumeListToMount":   deployVolumeListToMount,   // a per-host volume: list → the entry's mount: map, each store kept (reshape_deploy_volume_list.go)
+	"placeAdoptedVolumes":       placeAdoptedVolumes,       // the volume node of an adopted name (reshape_place_adopted_volumes.go)
 }
 
 // hookRegistered reports whether an `apply:` name is a registered hook of either kind.

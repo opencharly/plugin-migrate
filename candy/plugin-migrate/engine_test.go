@@ -955,7 +955,7 @@ func TestRunMigrations_BackupGitignored(t *testing.T) {
 	git(t, dir, "init", "-q")
 	git(t, dir, "add", "-A")
 	porcelain := git(t, dir, "status", "--porcelain")
-	for _, line := range strings.Split(strings.TrimRight(porcelain, "\n"), "\n") {
+	for line := range strings.SplitSeq(strings.TrimRight(porcelain, "\n"), "\n") {
 		if strings.Contains(line, migrationStateDir) {
 			t.Errorf("git status shows the .charly/ tree: %q\nfull porcelain:\n%s", line, porcelain)
 		}

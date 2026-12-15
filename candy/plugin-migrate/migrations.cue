@@ -411,6 +411,17 @@ migrations: [
 		apply: "reshapeCandyVolumeMount"
 	},
 	{
+		name: "shared-mount-lease"
+		// A SHARED STORE KEEPS ITS LEASE AND ITS SCOPE (DESIGN D-VOL-6, §17.8). A candy may carry
+		// a lease-less mount point with a default mount naming the store after the bare key, which
+		// the `exclusive` default turns into a single-writer store shared by every candy with that
+		// key. This step gives such a point `lease: shared` and names the store `<candy>-<key>`. A
+		// Go hook: it matches that exact shape (a default name equal to its key, over a point with
+		// no lease), and leaves an author's own name or lease alone.
+		// Project-only: the local document declares no candy.
+		apply: "reshapeSharedMountLease"
+	},
+	{
 		name: "publish-entry-default"
 		// A DEPLOYMENT PUBLISHES THE ENTRIES IN ITS RESOLVED `publish:` MAP. The explicit form of
 		// "publish every provided endpoint" is the entry default `publish: {default: {}}`
@@ -439,6 +450,65 @@ migrations: [
 		// structural. Project-only: the authored `mount:` is in the project, and the per-host
 		// overlay's entries are charly-written state.
 		apply: "writeMountEntryDefault"
+	},
+	{
+		name:         "adopt-deployed-volumes"
+		touches_host: true
+		// A DEPLOYMENT KEEPS THE NAMED VOLUMES ITS DEPLOYED UNIT ALREADY MOUNTS (DESIGN D-VOL-3,
+		// D-VOL-2). A volume's realized name is its node's foreign name, so a deployment mounting
+		// through `mount:` realizes `charly-<deployment>--<key>` where the unit mounts
+		// `charly-<deployment>-<key>`: the first start would mount an empty volume and orphan the
+		// data. A mount names its volume, so this step writes `mount.<key>.name` (and the guest
+		// `path:` the unit records) into the pod deployment the PER-HOST document holds: the old
+		// name exists on this host only, and nothing moves. The key is what follows the unit's own
+		// container name, which the engine's volume list cannot give. A Go project hook: it reads
+		// the units and the project's deployments before it rewrites the per-host document. A
+		// shared volume, a bind source, a unit whose deployment the per-host document does not
+		// hold as a pod (an instance's, another project's, one only the project declares) and a
+		// key the deployment's `volume:` list names are left alone and printed.
+		apply: "adoptDeployedVolumes"
+	},
+	{
+		name:         "deploy-volume-list-to-mount"
+		touches_host: true
+		// A PER-HOST VOLUME LIST BECOMES THE ENTRY'S MOUNT MAP (DESIGN D-VOL-2), EACH STORE KEPT. A
+		// candy in the `mount:` shape writes no label volume, so the resolver refuses every item of
+		// the list the placement flags wrote. This step writes each item as `mount.<name>`: a `bind`
+		// keeps its `host`, or the directory its unit mounts or its default directory that exists,
+		// written against `volumes_path`; an engine volume keeps its name, in the adopted form the
+		// next step gives a node, or with its own node for a shared name. An `encrypted` item stays
+		// in the list, because an encrypted mount does not take its store from `host`. A Go project hook: it
+		// reads the runtime settings and the units, and rewrites the per-host document only.
+		apply: "deployVolumeListToMount"
+	},
+	{
+		name:         "place-adopted-volumes"
+		touches_host: true
+		// AN ADOPTED VOLUME NAME HAS ITS NODE (DESIGN D-VOL-2, D-VOL-3). A name with no written
+		// `volume` node takes the default backing, `bind`, so a deployment naming its engine volume
+		// would mount an empty directory beside its data. This step writes
+		// `<deployment>-<key>: {volume: {description: …, type: volume}}` into the PER-HOST document for every mount
+		// of a pod deployment there that names `<deployment>-<key>`, places nothing itself and has no
+		// node yet: the form the adoption step writes, in a document it rewrote in this run or before.
+		apply: "placeAdoptedVolumes"
+	},
+	{
+		name: "port-relay-to-service"
+		// A RELAY IS A SERVICE OF THE CANDY. A candy's `port_relay:` list becomes one `service:` entry
+		// per port running `relay-wrapper <port>` from the socat candy. A Go hook: the value moves from
+		// one list into entries of another. A candy document field only, so the per-host document holds
+		// none.
+		apply: "portRelayToService"
+	},
+	{
+		name:         "plugin-key-to-word"
+		touches_host: true
+		// A `PLUGIN:` ENTRY IS KEYED BY THE PLUGIN'S WORD (DESIGN D-PLUG-4, D-PLUG-1). An entry keyed by
+		// its repository's whole name (`plugin-vm: {repo: opencharly/plugin-vm, …}`) is re-keyed to the
+		// word its `repo` names (`vm:`), its value and digest untouched. A Go hook: the new key comes
+		// from the entry's `repo` field, which `rename_key` cannot read. The local document declares a
+		// project-less `plugin:` list too (D-PLUG-5), so the step also rewrites the per-host document.
+		apply: "pluginKeyToWord"
 	},
 	{
 		name: "service-list-to-map"

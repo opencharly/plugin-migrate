@@ -12,6 +12,7 @@ type MigrateContext struct {
 	Dir             string    // project directory (holds charly.yml)
 	HostDeployPath  string    // per-host deploy overlay (~/.config/charly/charly.yml, spec.DeployConfig); empty in project-only mode
 	HostRuntimePath string    // per-host runtime config (~/.config/charly/config.yml, hostenv.RuntimeConfig); empty in project-only mode
+	HostUnitsDir    string    // the host's quadlet directory (spec.QuadletDir); empty in project-only mode
 	DryRun          bool      // print changes without touching the filesystem
 	Out             io.Writer // progress (os.Stderr for `charly migrate`, io.Discard for the remote-cache auto-migration)
 }
