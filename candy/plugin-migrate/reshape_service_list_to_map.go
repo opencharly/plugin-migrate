@@ -92,19 +92,19 @@ func isServiceEntryList(seq *yaml.Node) bool {
 // position; a later entry of the same name merges into it, its fields winning).
 func serviceListToMap(seq *yaml.Node) *yaml.Node {
 	out := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
-	index := map[string]int{} // name → offset in out.Content
+	index := map[string]int{} // name → the BODY offset in out.Content
 	for _, entry := range seq.Content {
 		name := scalarField(entry, "name")
 		body := serviceEntryBody(name, entry)
 		if off, seen := index[name]; seen {
-			prev := out.Content[off]
+			// off is the BODY offset, so a later entry merges into the map entry itself.
 			for j := 0; j+1 < len(body.Content); j += 2 {
-				setMappingField(prev, body.Content[j].Value, body.Content[j+1])
+				setMappingField(out.Content[off], body.Content[j].Value, body.Content[j+1])
 			}
 			continue
 		}
-		index[name] = len(out.Content)
 		out.Content = append(out.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: name}, body)
+		index[name] = len(out.Content) - 1
 	}
 	out.HeadComment = seq.HeadComment
 	return out

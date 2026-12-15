@@ -76,6 +76,21 @@ service:
 		}
 	})
 
+	t.Run("a later twin carries kept fields into the merged entry", func(t *testing.T) {
+		out, _ := run(t, `
+service:
+  - name: containerd
+    exec: containerd --config /etc/containerd/config.toml
+  - name: containerd
+    use_packaged: containerd.service
+    working_directory: /run/containerd
+    restart: on-failure
+`)
+		if !strings.Contains(out, "working_dir: /run/containerd") || !strings.Contains(out, "restart: on_failure") {
+			t.Errorf("the second entry fields were lost:\n%s", out)
+		}
+	})
+
 	t.Run("a packaged entry alone becomes an entry with no exec", func(t *testing.T) {
 		out, _ := run(t, `
 service:
