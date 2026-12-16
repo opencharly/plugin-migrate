@@ -117,6 +117,7 @@ var goHooks = map[string]func(*yaml.Node) bool{
 	"portRelayToService":       portRelayToService,       // candy port_relay: list → one relay service entry per port (reshape_port_relay.go)
 	"pluginKeyToWord":          pluginKeyToWord,          // plugin: entries keyed plugin-<word> → the word of their repo (reshape_plugin_key.go)
 	"reshapeServiceListToMap":  reshapeServiceListToMap,  // candy service: list of #CandyService entries → DESIGN's map keyed by name (reshape_service_list_to_map.go)
+	"reshapeNeedUseRows":       reshapeNeedUseRows,       // need/use nesting.userns → isolation.userns, container/vm dropped, mount refused (reshape_need_use_nesting_mount.go)
 }
 
 // projectReshape is what a project hook hands the engine: the transform for the project's own
