@@ -19,7 +19,7 @@ import (
 //     `transport: udp` and `http:` becomes `protocol: http`; any other scheme has no
 //     endpoint word (the protocol vocabulary is http/mcp/grpc), so the note naming the old
 //     spelling is printed to the run's progress writer for the author to act on — never
-//     written into the authored file, whose comments describe present code (D-CODE-4).
+//     written into the authored file, which describes the present state (AGENTS.md, *Present state only*).
 //   - a vm's `ssh.port` and `ssh.port_auto` are host-bound: the ssh host port is the
 //     deployment's `ssh` publication, derived from its identity when nothing pins it.
 //     Both keys are dropped (and an `ssh:` mapping left empty with them).

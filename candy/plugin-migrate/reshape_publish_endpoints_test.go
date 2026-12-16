@@ -48,7 +48,7 @@ arch:
 		"port-8080: {port: 8080}",
 		"port-9090: {port: 9090, protocol: http}",
 		"port-47998: {port: 47998, transport: udp}",
-		"port-5900: {port: 5900}",
+		"port-5900: {port: 5900}\n",               // exact line: the history note must not follow it
 		"port-8080: {port: 8080, protocol: grpc}", // the authored endpoint wins
 		"port-18794: {port: 18794}",
 		"port: 8080\n", // the check step's verb input is untouched
@@ -58,6 +58,9 @@ arch:
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in:\n%s", want, out)
 		}
+	}
+	if strings.Contains(out, "# was") {
+		t.Errorf("the history note was written into the authored file:\n%s", out)
 	}
 	for _, gone := range []string{"port: [", "port_auto", "resolved_port", "2222", "ssh:\n      port"} {
 		if strings.Contains(out, gone) {
