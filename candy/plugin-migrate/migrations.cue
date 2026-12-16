@@ -529,15 +529,15 @@ migrations: [
 	{
 		name:         "need-use-nesting-mount"
 		touches_host: true
-		// THE RETIRED `need:`/`use:` CAPABILITY ROWS `nesting` AND `mount` (opencharly/spec#673,
-		// D-HW-7, D-VOL-2). `nesting.userns` moves to `isolation.userns`, the same boundary under
-		// the current row (an existing `isolation:` entry keeps its words); `nesting.container`
-		// and `nesting.vm` are dropped, because tree position says what a deployment is nested in
+		// THE `need:`/`use:` CAPABILITY ROWS `nesting` AND `mount` (D-HW-7, D-NEST-1, D-VOL-2).
+		// `nesting.userns` moves to `isolation.userns`, the same boundary under the isolation
+		// row (an existing `isolation:` entry keeps its words); `nesting.container` and
+		// `nesting.vm` are dropped, because tree position says what a deployment is nested in
 		// (D-NEST-1). A `mount` entry is REFUSED with a message naming the node and its mount
-		// points: a deployment mounts through its `mount:` map, whose volume backing the old
-		// host/path entry does not name. A Go hook: the rows move across parent maps, drop words
-		// and refuse one row with a message, which the declarative ops cannot express. Both the
-		// project documents and the per-host overlay can carry a deployment's `need:`.
-		apply: "reshapeNeedUseNestingMount"
+		// points: a deployment mounts through its `mount:` map, whose volume backing the host/path
+		// entry does not name. A Go hook: the rows move across parent maps, drop words and refuse
+		// one row with a message, which the declarative ops cannot express. Both the project
+		// documents and the per-host overlay can carry a deployment's `need:`.
+		apply: "reshapeNeedUseRows"
 	},
 ]

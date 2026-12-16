@@ -21,7 +21,7 @@ func TestReshapeNeedUseNestingMount(t *testing.T) {
 		if err := yaml.Unmarshal([]byte(in), &doc); err != nil {
 			t.Fatalf("unmarshal: %v", err)
 		}
-		changed := reshapeNeedUseNestingMount(&doc)
+		changed := reshapeNeedUseRows(&doc)
 		out, err := yaml.Marshal(&doc)
 		if err != nil {
 			t.Fatalf("marshal: %v", err)
@@ -100,7 +100,7 @@ app:
 		}
 	})
 
-	t.Run("a document with no retired row is untouched", func(t *testing.T) {
+	t.Run("a document with no affected row is untouched", func(t *testing.T) {
 		out, changed := run(t, `
 app:
     description: app
@@ -127,7 +127,7 @@ data-pod:
 		}
 		r := func() (rec any) {
 			defer func() { rec = recover() }()
-			reshapeNeedUseNestingMount(&doc)
+			reshapeNeedUseRows(&doc)
 			return nil
 		}()
 		msg, ok := r.(string)
@@ -159,13 +159,13 @@ app:
 					t.Errorf("refusal message unexpected: %v", r)
 				}
 			}()
-			reshapeNeedUseNestingMount(&doc)
+			reshapeNeedUseRows(&doc)
 		}()
 	})
 }
 
 // TestRunMigrations_NeedUseNestingBecomesIsolation runs the whole table over a document whose
-// candy needs user namespaces through the retired `need.nesting` row: the row becomes
+// candy needs user namespaces through the `need.nesting` row: the row becomes
 // `need.isolation: {userns: {}}`, a second run changes nothing.
 func TestRunMigrations_NeedUseNestingBecomesIsolation(t *testing.T) {
 	const authored = `demo:
@@ -199,7 +199,7 @@ func TestRunMigrations_NeedUseNestingBecomesIsolation(t *testing.T) {
 		t.Errorf("need.nesting.userns did not become need.isolation.userns:\n%s", got)
 	}
 	if strings.Contains(got, "nesting:") || strings.Contains(got, "container:") || strings.Contains(got, "vm:") {
-		t.Errorf("the retired nesting rows survived:\n%s", got)
+		t.Errorf("the nesting rows survived:\n%s", got)
 	}
 	var out2 bytes.Buffer
 	again, err := runMigrations(&MigrateContext{Dir: dir, HostDeployPath: local, Out: &out2}, false)

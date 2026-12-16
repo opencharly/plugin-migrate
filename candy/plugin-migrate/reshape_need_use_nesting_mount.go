@@ -1,15 +1,15 @@
 package migrate
 
-// reshape_need_use_nesting_mount.go — the retired `need:`/`use:` capability rows `nesting` and
-// `mount` (opencharly/spec#673; DESIGN D-HW-7, D-VOL-2).
+// reshape_need_use_nesting_mount.go — the `need:`/`use:` capability rows `nesting` and `mount`
+// (DESIGN D-HW-7, D-NEST-1, D-VOL-2).
 //
-//   - `nesting.userns` → `isolation.userns`, the same boundary under the current row (D-HW-7: a
+//   - `nesting.userns` → `isolation.userns`, the same boundary under the isolation row (D-HW-7: a
 //     boundary is a need, never a runtime setting); an existing `isolation:` entry keeps its other
 //     words and gains `userns` when it does not already carry it.
 //   - `nesting.container` and `nesting.vm` → dropped: tree position says what a deployment is
-//     nested in (D-NEST-1), so the old rows repeat what the document already states.
+//     nested in (D-NEST-1), so those rows repeat what the document already states.
 //   - `need.mount` / `use.mount` → REFUSED (panic): a deployment mounts through its `mount:` map
-//     (D-VOL-2), whose volume backing the old host/path entry does not name; the message names the
+//     (D-VOL-2), whose volume backing the host/path entry does not name; the message names the
 //     node and every mount point the entry lists so the operator moves them by hand.
 //
 // Idempotent: a document with no `nesting` or `mount` row under `need:`/`use:` is untouched.
@@ -21,7 +21,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-func reshapeNeedUseNestingMount(doc *yaml.Node) bool {
+func reshapeNeedUseRows(doc *yaml.Node) bool {
 	root := doc
 	if root.Kind == yaml.DocumentNode && len(root.Content) > 0 {
 		root = root.Content[0]
@@ -39,7 +39,7 @@ func reshapeNeedUseNestingMount(doc *yaml.Node) bool {
 	return changed
 }
 
-// reshapeNeedUseInNode rewrites the retired capability rows in every mapping of a node body,
+// reshapeNeedUseInNode rewrites the `nesting` and `mount` capability rows in every mapping of a node body,
 // including a nested deployment's body, reporting whether anything changed.
 func reshapeNeedUseInNode(n *yaml.Node, nodeName string) bool {
 	if n == nil {
@@ -78,7 +78,7 @@ func reshapeNeedUseInNode(n *yaml.Node, nodeName string) bool {
 // reshapeNeedUseCaps rewrites one `need:` or `use:` mapping and reports whether it changed.
 func reshapeNeedUseCaps(m *yaml.Node, nodeName, capKind string) bool {
 	if mv := mappingField(m, "mount"); mv != nil && len(mv.Content) > 0 {
-		panic(fmt.Sprintf("cannot migrate node %q: `%s.mount` is retired (opencharly/spec#673); a deployment mounts through its `mount:` map (D-VOL-2). Mount points to move: %s.", nodeName, capKind, mountPoints(mv)))
+		panic(fmt.Sprintf("cannot migrate node %q: `%s.mount` is not a capability row; a deployment mounts through its `mount:` map (D-VOL-2). Mount points: %s.", nodeName, capKind, mountPoints(mv)))
 	}
 	nesting := mappingField(m, "nesting")
 	if nesting == nil {
@@ -99,7 +99,7 @@ func reshapeNeedUseCaps(m *yaml.Node, nodeName, capKind string) bool {
 	return true
 }
 
-// mountPoints names each entry of a retired `mount:` capability map by its key and guest path,
+// mountPoints names each entry of a `mount:` capability map by its key and guest path,
 // in document order.
 func mountPoints(m *yaml.Node) string {
 	var parts []string
