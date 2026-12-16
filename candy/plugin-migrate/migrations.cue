@@ -526,4 +526,17 @@ migrations: [
 		// on the per-host overlay.
 		apply: "reshapeServiceListToMap"
 	},
+	{
+		name: "box-starting-point-to-source"
+		// A BOX STARTS FROM A BOX OR A SOURCE, NAMED BY `from:` (DESIGN §14.1), AND NAMES ITS
+		// BUILDERS WITH `build_with:` (D-IR-7). `base:` becomes `from:`; an external image base
+		// gets a `source` node beside the box (`oci:` the image, `os:` the os node its `distro:`
+		// tags stood for, with family, version, package_manager, init, inherit and base_user);
+		// `builder:` becomes `build_with:`; `build:`, `distro:`, `produce:` and
+		// `bootstrap_builder_image:` leave. A bootstrap builder box, a box with an external base
+		// and no distro tags, and a box whose build formats map to no one package manager are
+		// left unchanged with a notice for a manual migration. A project hook: the source and os
+		// nodes are new top-level nodes, and one os node serves every box of its family.
+		apply: "reshapeBoxStartingPoint"
+	},
 ]

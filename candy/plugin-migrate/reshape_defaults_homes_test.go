@@ -249,7 +249,7 @@ func TestDefaultsUser_NeverDropped(t *testing.T) {
 	})
 	migrateTwice(t, dir, "")
 	assertFile(t, filepath.Join(dir, "box/a/charly.yml"), "a:\n    candy:\n        base: quay.io/fedora/fedora:43\n        user: user\n")
-	assertFile(t, filepath.Join(dir, "box/mine/charly.yml"), "mine:\n    candy:\n        base: a\n        user: root\n")
+	assertFile(t, filepath.Join(dir, "box/mine/charly.yml"), "mine:\n    candy:\n        from: a\n        user: root\n")
 }
 
 // TestDefaultsScalars_FallbackDecides: a field with a fallback is dropped when the default equals
@@ -290,7 +290,7 @@ func TestDefaultsDistro_Chained(t *testing.T) {
 	})
 	migrateTwice(t, dir, "")
 	assertFile(t, filepath.Join(dir, "box/b/charly.yml"), "b:\n    candy:\n        base: quay.io/fedora/fedora:43\n        distro: [fedora]\n")
-	assertFile(t, filepath.Join(dir, "box/c/charly.yml"), "c:\n    candy:\n        base: b\n")
+	assertFile(t, filepath.Join(dir, "box/c/charly.yml"), "c:\n    candy:\n        from: b\n")
 }
 
 // TestDefaultsBuilder_PerKey: builder lands per KEY, and only where no other rung supplies it: the
@@ -311,9 +311,9 @@ func TestDefaultsBuilder_PerKey(t *testing.T) {
 	assertFile(t, filepath.Join(dir, "box/os/charly.yml"), "os:\n    candy:\n        base: docker.io/x/os:1\n        distro: [os]\n"+
 		"        builder:\n            npm: os-builder\n            aur: def-builder\n            cargo: def-builder\n            pixi: def-builder\n")
 	// app: npm from the distro-keyed map (os) and its base; pixi its own; nothing to add.
-	assertFile(t, filepath.Join(dir, "box/app/charly.yml"), "app:\n    candy:\n        base: os\n        builder:\n            pixi: own-builder\n")
+	assertFile(t, filepath.Join(dir, "box/app/charly.yml"), "app:\n    candy:\n        from: os\n        build_with:\n            pixi: own-builder\n")
 	// tool: its base (app) gives pixi, the distro-keyed os map (now with the defaults) the rest.
-	assertFile(t, filepath.Join(dir, "box/tool/charly.yml"), "tool:\n    candy:\n        base: app\n")
+	assertFile(t, filepath.Join(dir, "box/tool/charly.yml"), "tool:\n    candy:\n        from: app\n")
 	// def-builder: every default names itself, so the resolver filtered all of them.
 	assertFile(t, filepath.Join(dir, "box/def-builder/charly.yml"), "def-builder:\n    candy:\n        base: docker.io/x/os:1\n        builder:\n            npm: os-builder\n")
 }
@@ -328,7 +328,7 @@ func TestDefaultsBuilder_UnknownDistro(t *testing.T) {
 	}
 	dir := writeProject(t, files)
 	migrateTwice(t, dir, "")
-	assertFile(t, filepath.Join(dir, "box/x/charly.yml"), "x:\n    candy:\n        base: up.os\n        builder:\n            npm: up.builder\n")
+	assertFile(t, filepath.Join(dir, "box/x/charly.yml"), "x:\n    candy:\n        from: up.os\n        build_with:\n            npm: up.builder\n")
 
 	files["box/os/charly.yml"] = "os:\n    candy:\n        base: docker.io/x/os:1\n        distro: [os]\n        builder:\n            npm: os.other\n"
 	dir = writeProject(t, files)
