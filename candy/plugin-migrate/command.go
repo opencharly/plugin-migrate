@@ -16,10 +16,11 @@ import (
 // command.go — the `charly migrate` CLI grammar this plugin owns. runMigrateCLI is the
 // command-mode entrypoint (CliMain): the compiled-in host dispatch and the fork/exec
 // cmd/serve lane both call it, covering the operator path AND the refs.go remote-cache
-// auto-migration. It is a single idempotent, shape-driven reshape pass over an opencharly
-// config: there is no schema version and no version stamp — every migration step runs in
-// declaration order (a no-op when the old shape is absent), and any leftover `version:` key
-// is stripped.
+// auto-migration. The Run row and the CLI share runMigrate: one engine invocation path.
+// It is a single idempotent, shape-driven reshape pass over an opencharly config: there
+// is no schema version and no version stamp — every migration step runs in declaration
+// order (a no-op when the old shape is absent), and any leftover `version:` key is
+// stripped.
 
 // MigrateCmd is the `charly migrate` flag set.
 type MigrateCmd struct {
@@ -29,7 +30,16 @@ type MigrateCmd struct {
 	Dir         string `name:"dir" help:"Project directory holding charly.yml (default: the current working directory)"`
 }
 
-// runMigrateCLI parses args, builds the MigrateContext, and runs the engine. Returns the
+// MigrateConfig is the Go twin of #MigrateConfig: the argument definition of
+// subcommand:migrate, held in DESIGN's #RunInput.config.
+type MigrateConfig struct {
+	DryRun      bool   `json:"dry_run"`
+	ProjectOnly bool   `json:"project_only"`
+	Quiet       bool   `json:"quiet"`
+	Dir         string `json:"dir"`
+}
+
+// runMigrateCLI parses args, builds the MigrateConfig, and runs the engine. Returns the
 // engine error so the caller (Invoke or CliMain) can propagate a non-zero exit.
 func runMigrateCLI(args []string) error {
 	var cmd MigrateCmd
@@ -39,14 +49,22 @@ func runMigrateCLI(args []string) error {
 		return err
 	}
 
-	dir := cmd.Dir
+	return runMigrate(MigrateConfig(cmd), os.Stderr)
+}
+
+// runMigrate is the ONE engine invocation path shared by the CLI and the Run row. output
+// receives progress and the dry-run trailer (the Run row maps it to stderr terminal
+// chunks; the CLI writes os.Stderr).
+func runMigrate(cfg MigrateConfig, output io.Writer) error {
+	dir := cfg.Dir
+	var err error
 	if dir == "" {
 		if dir, err = os.Getwd(); err != nil {
 			return err
 		}
 	}
-	var out io.Writer = os.Stderr
-	if cmd.Quiet {
+	out := output
+	if cfg.Quiet {
 		out = io.Discard
 	}
 	// project-only skips every per-host file entirely (never resolves their paths); full
@@ -56,7 +74,7 @@ func runMigrateCLI(args []string) error {
 	hostDeployPath := ""
 	hostRuntimePath := ""
 	hostUnitsDir := ""
-	if !cmd.ProjectOnly {
+	if !cfg.ProjectOnly {
 		if hostDeployPath, err = kit.DefaultDeployConfigPath(); err != nil {
 			return err
 		}
@@ -67,12 +85,14 @@ func runMigrateCLI(args []string) error {
 			return err
 		}
 	}
-	ctx := &MigrateContext{Dir: dir, HostDeployPath: hostDeployPath, HostRuntimePath: hostRuntimePath, HostUnitsDir: hostUnitsDir, DryRun: cmd.DryRun, Out: out}
-	if _, err := runMigrations(ctx, cmd.ProjectOnly); err != nil {
+	ctx := &MigrateContext{Dir: dir, HostDeployPath: hostDeployPath, HostRuntimePath: hostRuntimePath, HostUnitsDir: hostUnitsDir, DryRun: cfg.DryRun, Out: out}
+	if _, err := runMigrations(ctx, cfg.ProjectOnly); err != nil {
 		return err
 	}
-	if cmd.DryRun {
-		fmt.Fprintln(os.Stderr, "(dry-run — no files were modified)")
+	if cfg.DryRun {
+		if _, err := fmt.Fprintln(output, "(dry-run — no files were modified)"); err != nil {
+			return err
+		}
 	}
 	return nil
 }

@@ -28,15 +28,21 @@ func TestNewServerServesNonEmptySchema(t *testing.T) {
 		t.Fatalf("served schema does not carry #MigratePlugin:\n%s", caps.GetSchemaCue())
 	}
 	// The server's describe row is also the plugin's MANIFEST: the one capability the
-	// plugin serves, by the class and word its candy declares.
+	// plugin serves, by the class and word DESIGN's role table gives a CLI word.
 	var found bool
 	for _, c := range caps.GetProvided() {
-		if c.GetClass() == "command" && c.GetWord() == "migrate" {
+		if c.GetClass() != "subcommand" {
+			t.Fatalf("Describe advertised %s:%s, want only DESIGN's subcommand role: %+v", c.GetClass(), c.GetWord(), caps.GetProvided())
+		}
+		if c.GetWord() == "migrate" && c.GetInputDef() == "#MigrateConfig" {
 			found = true
 		}
 	}
 	if !found {
-		t.Fatalf("Describe did not advertise command:migrate: %+v", caps.GetProvided())
+		t.Fatalf("Describe did not advertise subcommand:migrate with #MigrateConfig: %+v", caps.GetProvided())
+	}
+	if !strings.Contains(caps.GetSchemaCue(), "#MigrateConfig") {
+		t.Fatalf("served schema does not carry #MigrateConfig:\n%s", caps.GetSchemaCue())
 	}
 }
 

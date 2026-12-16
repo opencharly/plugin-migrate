@@ -1,7 +1,7 @@
 # AGENTS.md — plugin-migrate
 
 Standalone plugin repo owning the config-schema migration engine
-(`command:migrate`). The plugin is a Go module at `candy/plugin-migrate/`
+(`subcommand:migrate`). The plugin is a Go module at `candy/plugin-migrate/`
 (module path `github.com/opencharly/plugin-migrate/candy/plugin-migrate`); the
 root `charly.yml` declares `discover: candy` (so the repo is a project and its
 candy is scanned) and the `check-migrate-local` R10 witness bed.
@@ -10,7 +10,7 @@ Canonical files:
 
 - `candy/plugin-migrate/charly.yml` — the `plugin-migrate:` candy entity
   (`plugin:` block, `plan:` check).
-- `candy/plugin-migrate/` — the Go source: `plugin.go`, `command.go`,
+- `candy/plugin-migrate/` — the Go source: `plugin.go`, `run.go`, `command.go`,
   `engine.go` (op-walker + file drivers), `context.go`, `reshape_*.go`,
   `migrations.cue` (the migration data), `schema/migrate.cue`,
   `schema/migration.cue`, `cmd/serve/main.go`.
@@ -22,7 +22,7 @@ Canonical files:
 ## Load these skills first (R0)
 
 - `/charly-internals:plugin` — the plugin authoring reference: the `plugin:`
-  block, the `command` provider class, placement (this one is COMPILED-IN),
+  block, the `subcommand` provider class, placement (this one is COMPILED-IN),
   the per-plugin CUE-schema contract.
 - `/charly-build:migrate` — the `charly migrate` reference, the plugin's
   user-facing surface. Load before changing a transform or the CLI.
@@ -34,7 +34,8 @@ Canonical files:
 
 - `go build ./...` in `candy/plugin-migrate/` — compile the plugin module.
 - `go test ./...` in `candy/plugin-migrate/` — the plugin's Go tests (the
-  declarative transform ops, `engine_test.go`, the schema-serve seam).
+  declarative transform ops, `engine_test.go`, the schema-serve seam, the terminal
+  `Run` row in `run_test.go`).
 - `gopls check -severity=hint $(go list -f '{{.Dir}}/*.go' ./...)` in
   `candy/plugin-migrate/` — the analyzer pass (`unusedparams`, `nilness`, …);
   `go build` and `go test` run no analyzer, so a diagnostic is invisible to this

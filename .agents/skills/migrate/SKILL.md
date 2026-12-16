@@ -117,7 +117,7 @@ On top of the table the engine ALWAYS applies one further step, **`strip-version
 
 ## How it runs
 
-The migration engine is a **COMPILED-IN command plugin** (`candy/plugin-migrate`, `command:migrate`) — the engine, table, and CLI live in the plugin, out of charly core; core keeps only the load-gate HINT (the `Run: charly migrate` message a closed-schema load failure carries). `charly migrate` dispatches to the compiled-in `command:migrate` CLI entrypoint (`CliMain`); the remote-cache auto-migration runs the same entrypoint in-proc with `--project-only`. Compiled-in placement is load-bearing: migrate is whole-project file-based and must run when the config is exactly what cannot load, so it can never be discovered out-of-process.
+The migration engine is a **COMPILED-IN plugin** (`candy/plugin-migrate`, `subcommand:migrate`) — the engine, table, schema, and CLI live in the plugin, out of charly core; core keeps only the load-gate HINT (the `Run: charly migrate` message a closed-schema load failure carries). `charly migrate` dispatches through the compiled-in `subcommand:migrate`: the `run` terminal row serves progress chunks and an exit status, the CLI entrypoint `CliMain` runs the same engine helper, and the remote-cache auto-migration runs it in-proc with `--project-only`. The served schema (`schema/migrate.cue`) declares `#MigrateConfig`, the argument definition of `#RunInput.config`. Compiled-in placement is load-bearing: migrate is whole-project file-based and must run when the config is exactly what cannot load, so it can never be discovered out-of-process.
 
 `runMigrations` (`candy/plugin-migrate/engine.go`) walks the table in declaration order:
 
