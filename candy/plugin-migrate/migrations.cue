@@ -537,9 +537,8 @@ migrations: [
 		// and every other field are left alone, and an entry already in the word form is
 		// untouched. A Go hook: every declarative op rewrites one fixed VALUE at a key, and this
 		// rewrites every entry of a list by prefix. Project-only: `packaging:` is a candy field,
-		// and the per-host document declares no candy. The earlier packaging-variant-shape step
-		// is what turns the retired `variants`/`plugins` form into the `variant`/`plugin` form
-		// this step rewrites.
+		// and the per-host document declares no candy. The packaging-variant-shape step produces
+		// the `variant`/`plugin` shape this step rewrites.
 		apply: "reshapePackagingWords"
 	},
 ]
