@@ -1,6 +1,6 @@
 package migrate
 
-import "gopkg.in/yaml.v3"
+import "go.yaml.in/yaml/v4"
 
 // reshape_strip_candy_libvirt.go — the candy-level `libvirt:` field removal (R5 claim-keyed
 // sweep, Cutover B unit 3+4). The candy-level `libvirt: [...raw XML snippet strings...]` field

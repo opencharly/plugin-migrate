@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // TestMigrationTable_CompactNodeForm: the table carries the schema-compaction
@@ -506,14 +506,11 @@ func TestStripEntityVersionKey_RemovesEntityBodyOnly(t *testing.T) {
 	if !stripEntityVersionKey(&doc) {
 		t.Fatal("expected entity version keys to be stripped")
 	}
-	var buf bytes.Buffer
-	enc := yaml.NewEncoder(&buf)
-	enc.SetIndent(2)
-	if err := enc.Encode(&doc); err != nil {
+	raw, err := yaml.Dump(&doc, yaml.WithV3Defaults(), yaml.WithLineWidth(-1), yaml.WithIndent(2))
+	if err != nil {
 		t.Fatal(err)
 	}
-	_ = enc.Close()
-	got := buf.String()
+	got := string(raw)
 	if strings.Contains(got, "version: 2026.186.0100") {
 		t.Errorf("an entity-body version: survived:\n%s", got)
 	}
@@ -545,14 +542,11 @@ func applyTransform(t *testing.T, m migration, in string) (out string, changed b
 		t.Fatalf("yaml: %v", err)
 	}
 	changed = transform(&doc)
-	var buf bytes.Buffer
-	enc := yaml.NewEncoder(&buf)
-	enc.SetIndent(2)
-	if err := enc.Encode(&doc); err != nil {
+	raw, err := yaml.Dump(&doc, yaml.WithV3Defaults(), yaml.WithLineWidth(-1), yaml.WithIndent(2))
+	if err != nil {
 		t.Fatalf("encode: %v", err)
 	}
-	_ = enc.Close()
-	return buf.String(), changed
+	return string(raw), changed
 }
 
 // TestOpWalker_RenameKey: rename preserves the value + inline comment, and is a

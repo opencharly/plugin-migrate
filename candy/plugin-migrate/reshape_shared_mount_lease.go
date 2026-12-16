@@ -1,6 +1,6 @@
 package migrate
 
-import "gopkg.in/yaml.v3"
+import "go.yaml.in/yaml/v4"
 
 // reshape_shared_mount_lease.go — a key-named store takes `lease: shared` and a per-candy name
 // (DESIGN D-VOL-6, §17.8).

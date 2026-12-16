@@ -3,7 +3,7 @@ package migrate
 import (
 	"strings"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // composition_walk.go — the ONE walk of a deployment's composition chain, shared by the D-DEF-6

@@ -1,6 +1,6 @@
 package migrate
 
-import "gopkg.in/yaml.v3"
+import "go.yaml.in/yaml/v4"
 
 // reshape_record_field.go — the legacy deploy record: field harvest (Cutover A): the
 // bed-level whole-run recording wrap becomes the instrument: entry of the new capture

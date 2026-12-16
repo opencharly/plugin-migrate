@@ -2,7 +2,7 @@ package migrate
 
 // context.go — the migration runtime context. The declarative engine + op-walker + file-walk
 // drivers are engine.go; the CLI grammar that builds a context and runs the engine is command.go
-// (runMigrateCLI), which both the compiled-in command:migrate Invoke and the cmd/serve CLI call.
+// (runMigrateCLI), the command-mode entrypoint CliMain calls.
 
 import "io"
 

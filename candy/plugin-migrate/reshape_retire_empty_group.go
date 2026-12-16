@@ -25,7 +25,7 @@ package migrate
 // SNAPSHOT like its sibling hook: it matches the literal kind word "group" and reads no live
 // registry, so it replays against arbitrarily old configs.
 
-import "gopkg.in/yaml.v3"
+import "go.yaml.in/yaml/v4"
 
 // retireEmptyGroupNode is the hook named by the `retire-empty-group-node` table entry.
 func retireEmptyGroupNode(doc *yaml.Node) bool {

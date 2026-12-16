@@ -1,6 +1,6 @@
 package migrate
 
-import "gopkg.in/yaml.v3"
+import "go.yaml.in/yaml/v4"
 
 // reshape_graphics_gl.go — the vm-surface `libvirt.devices.graphics[].gl` SHAPE change
 // (the GPU-configuration-surface cutover). `gl` was a bare scalar, which could only ever

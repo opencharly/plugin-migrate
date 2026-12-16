@@ -5,8 +5,8 @@ plugin-migrate:
             OUT of core). It serves ONE capability:
 
               - command:migrate — the operator `charly migrate` command AND the in-proc engine
-                charly's remote-cache auto-migration (refs.go EnsureRepoDownloaded) invokes with
-                OpRun --project-only. The CUE-anchored declarative migration table + the generic
+                charly's remote-cache auto-migration (refs.go EnsureRepoDownloaded) runs with
+                --project-only. The CUE-anchored declarative migration table + the generic
                 op-walker (rename_key / delete_key / remap_scalar / move_key) + the file-walk
                 drivers (engine.go) — the ~600 LOC formerly in charly/migrate_engine.go +
                 migrate.go + migrate_cmd.go — live HERE now. The migration DATA (migrations.cue) is
@@ -24,7 +24,7 @@ plugin-migrate:
             that does not compile migrate in).
 
             R10: the disposable check-migrate-local bed (a kind:local deploy composing this candy)
-            proves the compiled-in command:migrate resolves + Invoke(OpRun) runs the engine
+            proves the compiled-in command:migrate resolves and runs the engine
             end-to-end: (a) at-HEAD no-op, (b) --dry-run flag plumbing, (c) below-floor refusal. The
             declarative transform ops are covered by the plugin's engine_test.go unit tests.
         plugin:

@@ -1,6 +1,6 @@
 package migrate
 
-import "gopkg.in/yaml.v3"
+import "go.yaml.in/yaml/v4"
 
 // reshape_publish_entry_default.go — the D-DEF-6 entry-default reshape (DESIGN D-DEF-6, D-PUB-1).
 //

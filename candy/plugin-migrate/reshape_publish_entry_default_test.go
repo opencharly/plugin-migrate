@@ -3,7 +3,7 @@ package migrate
 import (
 	"testing"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // TestWritePublishEntryDefault proves the D-DEF-6 reshape: a pod or vm deployment with no

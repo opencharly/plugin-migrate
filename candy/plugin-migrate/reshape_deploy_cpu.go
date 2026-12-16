@@ -1,6 +1,6 @@
 package migrate
 
-import "gopkg.in/yaml.v3"
+import "go.yaml.in/yaml/v4"
 
 // reshape_deploy_cpu.go — the per-deploy VM-shape override cutover: the deploy node's
 // CPU field is renamed from the outlier plural `cpus:` to the singular `cpu:`, matching

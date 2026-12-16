@@ -1,7 +1,7 @@
 package migrate
 
 import (
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // reshape_mount_entry_default.go — the D-DEF-6 mount entry-default reshape (DESIGN D-DEF-6, D-VOL-2).

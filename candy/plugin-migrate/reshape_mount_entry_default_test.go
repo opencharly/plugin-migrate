@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // TestWriteMountEntryDefault proves the D-DEF-6 mount reshape: a pod or vm deployment whose

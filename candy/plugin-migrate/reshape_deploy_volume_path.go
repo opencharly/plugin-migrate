@@ -1,6 +1,6 @@
 package migrate
 
-import "gopkg.in/yaml.v3"
+import "go.yaml.in/yaml/v4"
 
 // reshape_deploy_volume_path.go — the volume-sharing cutover's local-placement rewrite.
 //

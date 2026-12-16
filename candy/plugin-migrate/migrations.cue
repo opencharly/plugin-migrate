@@ -526,4 +526,20 @@ migrations: [
 		// on the per-host overlay.
 		apply: "reshapeServiceListToMap"
 	},
+	{
+		name: "packaging-plugin-words"
+		// A PACKAGING VARIANT NAMES ITS PLUGINS BY WORD (DESIGN D-CANDY-6, D-PLUG-1, D-PLUG-4).
+		// A variant's `plugin:` and `depend:` lists name a plugin by its word (`doctor`,
+		// `refs`), and the `plugin-<word>` file is derived from that word, so the list never
+		// carries the prefix. This step strips a leading `plugin-` from every scalar entry of
+		// those two lists under `packaging: {variant: {<v>: {plugin, depend}}}`. The
+		// packaging-level `depend:` — a per-format map of OS package names, not a plugin list —
+		// and every other field are left alone, and an entry already in the word form is
+		// untouched. A Go hook: every declarative op rewrites one fixed VALUE at a key, and this
+		// rewrites every entry of a list by prefix. Project-only: `packaging:` is a candy field,
+		// and the per-host document declares no candy. The earlier packaging-variant-shape step
+		// is what turns the retired `variants`/`plugins` form into the `variant`/`plugin` form
+		// this step rewrites.
+		apply: "reshapePackagingWords"
+	},
 ]

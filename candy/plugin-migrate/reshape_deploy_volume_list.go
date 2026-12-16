@@ -34,7 +34,7 @@ import (
 
 	"github.com/opencharly/spec/hostenv"
 	"github.com/opencharly/spec/volname"
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // storeRoots is the setting a `bind` item's default directory derives from, as written (raw) and

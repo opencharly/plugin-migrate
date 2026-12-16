@@ -1,11 +1,10 @@
 package migrate
 
 import (
-	"bytes"
 	"strings"
 	"testing"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // reshape_retire_empty_group_test.go — the barren `group:` node retirement
@@ -28,14 +27,11 @@ func applyTransformToYAML(t *testing.T, transform func(*yaml.Node) bool, in stri
 		t.Fatalf("yaml: %v", err)
 	}
 	changed := transform(&doc)
-	var buf bytes.Buffer
-	enc := yaml.NewEncoder(&buf)
-	enc.SetIndent(4)
-	if err := enc.Encode(&doc); err != nil {
+	raw, err := yaml.Dump(&doc, yaml.WithV3Defaults(), yaml.WithLineWidth(-1), yaml.WithIndent(4))
+	if err != nil {
 		t.Fatalf("encode: %v", err)
 	}
-	_ = enc.Close()
-	return buf.String(), changed
+	return string(raw), changed
 }
 
 // TestMigrationTable_RetireEmptyGroupNode pins the table entry itself: it is a

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // pipelineGithubRefRe extracts a whole `@github.com/<owner>/<repo>/<path>:<tag>` candy ref.

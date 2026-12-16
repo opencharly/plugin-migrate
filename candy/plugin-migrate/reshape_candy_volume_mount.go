@@ -3,7 +3,7 @@ package migrate
 import (
 	"strings"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // reshape_candy_volume_mount.go — a candy declares mount points, not volumes (DESIGN D-VOL-1,

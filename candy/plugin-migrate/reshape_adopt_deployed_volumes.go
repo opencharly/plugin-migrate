@@ -9,7 +9,7 @@ import (
 
 	"github.com/opencharly/sdk/kit"
 	"github.com/opencharly/spec/volname"
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // reshape_adopt_deployed_volumes.go — the D-VOL-3 adoption of the named volumes a host's deployed

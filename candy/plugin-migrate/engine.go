@@ -29,7 +29,7 @@ import (
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/cuecontext"
 	cueerrors "cuelang.org/go/cue/errors"
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v4"
 
 	"github.com/opencharly/sdk/kit"
 	"github.com/opencharly/spec/spec"
@@ -118,6 +118,7 @@ var goHooks = map[string]func(*yaml.Node) bool{
 	"portRelayToService":       portRelayToService,       // candy port_relay: list → one relay service entry per port (reshape_port_relay.go)
 	"pluginKeyToWord":          pluginKeyToWord,          // plugin: entries keyed plugin-<word> → the word of their repo (reshape_plugin_key.go)
 	"reshapeServiceListToMap":  reshapeServiceListToMap,  // candy service: list of #CandyService entries → DESIGN's map keyed by name (reshape_service_list_to_map.go)
+	"reshapePackagingWords":    reshapePackagingWords,    // packaging variant plugin/depend lists: plugin-<word> → the word (reshape_packaging_words.go)
 }
 
 // projectReshape is what a project hook hands the engine: the transform for the project's own

@@ -1,6 +1,6 @@
 package migrate
 
-import "gopkg.in/yaml.v3"
+import "go.yaml.in/yaml/v4"
 
 // reshape_strip_deploy_shell.go — the deploy-scope `shell:` overlay field removal
 // (validation-correctness batch, folded into the K5-B wave). The deploy-scope

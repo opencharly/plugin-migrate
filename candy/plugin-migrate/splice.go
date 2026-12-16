@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // The migration writer. A rewritten document keeps the author's bytes: it is the
@@ -281,16 +281,14 @@ func (s splicer) endings(text string) string {
 }
 
 func (s splicer) encode(n *yaml.Node) (string, error) {
-	var buf bytes.Buffer
-	enc := yaml.NewEncoder(&buf)
-	enc.SetIndent(s.step)
-	if err := enc.Encode(n); err != nil {
+	// Marshal's contract (v3 defaults, UNLIMITED line width) is what the spliced document
+	// needs: a scalar the author wrote on one line is re-emitted on one line, so a rewrite
+	// changes only the entries it targets and never re-wraps a neighbour.
+	text, err := yaml.Dump(n, yaml.WithV3Defaults(), yaml.WithLineWidth(-1), yaml.WithIndent(s.step))
+	if err != nil {
 		return "", fmt.Errorf("splicing: %w", err)
 	}
-	if err := enc.Close(); err != nil {
-		return "", fmt.Errorf("splicing: %w", err)
-	}
-	return buf.String(), nil
+	return string(text), nil
 }
 
 func (s splicer) pad(n int) string { return strings.Repeat(" ", n) }

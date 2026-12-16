@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // adoptFixture lays out a project, a per-host overlay and a quadlet directory under a temp dir.

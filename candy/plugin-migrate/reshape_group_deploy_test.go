@@ -1,12 +1,11 @@
 package migrate
 
 import (
-	"bytes"
 	"regexp"
 	"strings"
 	"testing"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // groupKeyRe matches a kind-discriminator `group:` line at mapping-key position
@@ -30,14 +29,11 @@ func runUnroll(t *testing.T, in string) (string, bool) {
 		t.Fatalf("yaml: %v", err)
 	}
 	changed := transform(&doc)
-	var buf bytes.Buffer
-	enc := yaml.NewEncoder(&buf)
-	enc.SetIndent(4)
-	if err := enc.Encode(&doc); err != nil {
+	raw, err := yaml.Dump(&doc, yaml.WithV3Defaults(), yaml.WithLineWidth(-1), yaml.WithIndent(4))
+	if err != nil {
 		t.Fatalf("encode: %v", err)
 	}
-	_ = enc.Close()
-	return buf.String(), changed
+	return string(raw), changed
 }
 
 // mapAt walks path (top-down keys) in the parsed doc and returns the value node.

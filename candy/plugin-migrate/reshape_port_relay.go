@@ -1,7 +1,7 @@
 package migrate
 
 import (
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v4"
 
 	"github.com/opencharly/sdk/kit"
 )

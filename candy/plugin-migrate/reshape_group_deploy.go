@@ -26,7 +26,7 @@ package migrate
 // literal kind word "group" as a mapping-valued key and reads no live registry,
 // so it replays against arbitrarily old configs.
 
-import "gopkg.in/yaml.v3"
+import "go.yaml.in/yaml/v4"
 
 func unrollGroupDeploy(doc *yaml.Node) bool {
 	root := doc

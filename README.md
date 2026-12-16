@@ -14,7 +14,7 @@ consumer that does not compile migrate in.
 
 | Capability | Surface |
 |---|---|
-| `command:migrate` | `charly migrate` — the operator command AND the in-proc engine charly's remote-cache auto-migration invokes with `OpRun --project-only` |
+| `command:migrate` | `charly migrate` — the operator command AND the in-proc engine charly's remote-cache auto-migration runs with `--project-only` |
 
 The engine is the CUE-anchored declarative migration table plus the generic
 op-walker (`rename_key` / `delete_key` / `remap_scalar` / `move_key`) and the

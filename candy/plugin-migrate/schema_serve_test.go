@@ -12,12 +12,12 @@ import (
 	"github.com/opencharly/spec/schemaconcat"
 )
 
-// TestNewMetaServesNonEmptySchema pins the uniform plugin contract: NewMeta's
+// TestNewServerServesNonEmptySchema pins the uniform plugin contract: NewServer's
 // Describe reply MUST carry this plugin's own non-empty CUE schema (schema_cue).
-// It FAILS without the change — before it, NewMeta passed a nil schema FS and
+// It FAILS without the change — before it, NewServer passed a nil schema FS and
 // served an EMPTY schema ("there is no schema-less plugin").
-func TestNewMetaServesNonEmptySchema(t *testing.T) {
-	caps, err := NewMeta().Describe(context.Background(), &pb.Empty{})
+func TestNewServerServesNonEmptySchema(t *testing.T) {
+	caps, err := NewServer().Describe(context.Background(), &pb.Empty{})
 	if err != nil {
 		t.Fatalf("Describe: %v", err)
 	}
@@ -26,6 +26,17 @@ func TestNewMetaServesNonEmptySchema(t *testing.T) {
 	}
 	if !strings.Contains(caps.GetSchemaCue(), "#MigratePlugin") {
 		t.Fatalf("served schema does not carry #MigratePlugin:\n%s", caps.GetSchemaCue())
+	}
+	// The server's describe row is also the plugin's MANIFEST: the one capability the
+	// plugin serves, by the class and word its candy declares.
+	var found bool
+	for _, c := range caps.GetProvided() {
+		if c.GetClass() == "command" && c.GetWord() == "migrate" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("Describe did not advertise command:migrate: %+v", caps.GetProvided())
 	}
 }
 
@@ -38,7 +49,7 @@ func TestNewMetaServesNonEmptySchema(t *testing.T) {
 // alone (standalone compile only) and than `cue eval` on the schema file (which never
 // touches the base).
 func TestServedSchemaSplicesOntoHostBase(t *testing.T) {
-	caps, err := NewMeta().Describe(context.Background(), &pb.Empty{})
+	caps, err := NewServer().Describe(context.Background(), &pb.Empty{})
 	if err != nil {
 		t.Fatalf("Describe: %v", err)
 	}

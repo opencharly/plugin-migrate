@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // reshape_publish_endpoints.go — the D-PUB cutover (DESIGN D-PUB-1..4, D-CAP-8, D-DOC-4).

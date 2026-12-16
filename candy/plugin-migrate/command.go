@@ -13,12 +13,13 @@ import (
 	"github.com/opencharly/spec/spec"
 )
 
-// command.go — the `charly migrate` CLI grammar this plugin owns. runMigrateCLI backs
-// BOTH placements: the compiled-in command:migrate Invoke(OpRun) (the operator path AND
-// the refs.go remote-cache auto-migration) and the out-of-process cmd/serve CLI. It is a
-// single idempotent, shape-driven reshape pass over an opencharly config: there is no
-// schema version and no version stamp — every migration step runs in declaration order
-// (a no-op when the old shape is absent), and any leftover `version:` key is stripped.
+// command.go — the `charly migrate` CLI grammar this plugin owns. runMigrateCLI is the
+// command-mode entrypoint (CliMain): the compiled-in host dispatch and the fork/exec
+// cmd/serve lane both call it, covering the operator path AND the refs.go remote-cache
+// auto-migration. It is a single idempotent, shape-driven reshape pass over an opencharly
+// config: there is no schema version and no version stamp — every migration step runs in
+// declaration order (a no-op when the old shape is absent), and any leftover `version:` key
+// is stripped.
 
 // MigrateCmd is the `charly migrate` flag set.
 type MigrateCmd struct {

@@ -9,16 +9,17 @@ import (
 // -ldflags '-X github.com/opencharly/plugin-migrate/candy/plugin-migrate.wantCalver=...'.
 var wantCalver = "(devel)"
 
-// TestNewMetaDerivedCalver is the shipped C11 assertion for the derived plugin identity: NewMeta
-// (no FromModule) emits the builder-injected PluginVersion when present, else the documented
-// (devel) value. A tree that hard-codes the Calver literal fails this assertion.
-func TestNewMetaDerivedCalver(t *testing.T) {
-	c, err := NewMeta().Describe(context.Background(), nil)
+// TestNewServerDerivedCalver is the shipped C11 assertion for the derived plugin identity:
+// NewServer emits the builder-injected PluginVersion when present, the compiled-in module
+// version when the host records one, else the documented (devel) value. A tree that
+// hard-codes the Calver literal fails this assertion.
+func TestNewServerDerivedCalver(t *testing.T) {
+	c, err := NewServer().Describe(context.Background(), nil)
 	if err != nil {
 		t.Fatalf("Describe: %v", err)
 	}
-	t.Logf("PluginMeta Calver = %q (want %q)", c.Calver, wantCalver)
+	t.Logf("Capabilities Calver = %q (want %q)", c.Calver, wantCalver)
 	if c.Calver != wantCalver {
-		t.Fatalf("PluginMeta.Calver = %q, want %q (derived identity; a hard-coded literal fails here)", c.Calver, wantCalver)
+		t.Fatalf("Capabilities.Calver = %q, want %q (derived identity; a hard-coded literal fails here)", c.Calver, wantCalver)
 	}
 }

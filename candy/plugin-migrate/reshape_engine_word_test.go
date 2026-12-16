@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // reshape_engine_word_test.go — the retired ENGINE WORD `nerdctl` (spec#266 deleted it

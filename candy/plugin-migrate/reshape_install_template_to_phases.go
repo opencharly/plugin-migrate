@@ -1,6 +1,6 @@
 package migrate
 
-import "gopkg.in/yaml.v3"
+import "go.yaml.in/yaml/v4"
 
 // reshape_install_template_to_phases.go — the #Format.install_template /
 // #Builder.install_template field removal (strict-cleanup cutover, Unit 3b). The
