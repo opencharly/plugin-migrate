@@ -44,7 +44,8 @@ func reshapePublishEndpoints(doc *yaml.Node, out io.Writer) bool {
 
 // reshapePublishEndpointsHook is the project-hook form of the rewrite: it is the same per-document
 // transform, but it hands the rewrite the run's progress writer (ctx.Out), because the scheme-less
-// endpoint's note goes to the operator rather than into the authored file (D-CODE-4).
+// endpoint's note goes to the operator rather than into the authored file, which describes the
+// present state (AGENTS.md, *Present state only*).
 func reshapePublishEndpointsHook(ctx *MigrateContext) (projectReshape, error) {
 	project := func(doc *yaml.Node) bool { return reshapePublishEndpoints(doc, ctx.Out) }
 	return projectReshape{project: project}, nil
