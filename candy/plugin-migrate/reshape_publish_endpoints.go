@@ -2,6 +2,7 @@ package migrate
 
 import (
 	"fmt"
+	"io"
 	"strconv"
 	"strings"
 
@@ -16,8 +17,9 @@ import (
 //   - a candy's `port:` list (`[8080, "tcp:5900", "udp:47998"]`) becomes
 //     `provide: {endpoint: {port-<n>: {port: <n>, …}}}`. A `udp:` prefix becomes
 //     `transport: udp` and `http:` becomes `protocol: http`; any other scheme has no
-//     endpoint word (the protocol vocabulary is http/mcp/grpc), so the endpoint carries
-//     the old spelling as a line comment for the author to act on, never silently.
+//     endpoint word (the protocol vocabulary is http/mcp/grpc), so the note naming the old
+//     spelling is printed to the run's progress writer for the author to act on — never
+//     written into the authored file, which describes the present state (AGENTS.md, *Present state only*).
 //   - a vm's `ssh.port` and `ssh.port_auto` are host-bound: the ssh host port is the
 //     deployment's `ssh` publication, derived from its identity when nothing pins it.
 //     Both keys are dropped (and an `ssh:` mapping left empty with them).
@@ -28,16 +30,25 @@ import (
 // candy's own `candy:` composition list is a sequence and is never touched), and the
 // other two to the direct children of a substrate body, so no unrelated `port:` key — a
 // check step's verb input, an endpoint's own `port:` — is ever rewritten.
-func reshapePublishEndpoints(doc *yaml.Node) bool {
+func reshapePublishEndpoints(doc *yaml.Node, out io.Writer) bool {
 	root := doc
 	if root.Kind == yaml.DocumentNode && len(root.Content) > 0 {
 		root = root.Content[0]
 	}
 	changed := vmPortForwardsToEndpoints(root)
-	if reshapePublishEndpointsRec(root) {
+	if reshapePublishEndpointsRec(root, out) {
 		changed = true
 	}
 	return changed
+}
+
+// reshapePublishEndpointsHook is the project-hook form of the rewrite: it is the same per-document
+// transform, but it hands the rewrite the run's progress writer (ctx.Out), because the scheme-less
+// endpoint's note goes to the operator rather than into the authored file, which describes the
+// present state (AGENTS.md, *Present state only*).
+func reshapePublishEndpointsHook(ctx *MigrateContext) (projectReshape, error) {
+	project := func(doc *yaml.Node) bool { return reshapePublishEndpoints(doc, ctx.Out) }
+	return projectReshape{project: project}, nil
 }
 
 // vmPortForwardsToEndpoints rewrites the retired vm `network.port_forwards: ["<host>:<guest>"]`.
@@ -163,7 +174,7 @@ func ensureMapping(m *yaml.Node, key string) *yaml.Node {
 	return v
 }
 
-func reshapePublishEndpointsRec(n *yaml.Node) bool {
+func reshapePublishEndpointsRec(n *yaml.Node, out io.Writer) bool {
 	if n == nil {
 		return false
 	}
@@ -171,7 +182,7 @@ func reshapePublishEndpointsRec(n *yaml.Node) bool {
 	switch n.Kind {
 	case yaml.DocumentNode, yaml.SequenceNode:
 		for _, c := range n.Content {
-			if reshapePublishEndpointsRec(c) {
+			if reshapePublishEndpointsRec(c, out) {
 				changed = true
 			}
 		}
@@ -179,7 +190,7 @@ func reshapePublishEndpointsRec(n *yaml.Node) bool {
 		for i := 0; i+1 < len(n.Content); i += 2 {
 			key, val := n.Content[i].Value, n.Content[i+1]
 			if val.Kind == yaml.MappingNode {
-				if key == "candy" && candyPortsToEndpoints(val) {
+				if key == "candy" && candyPortsToEndpoints(val, out) {
 					changed = true
 				}
 				if deploySubstrateKeys[key] && stripHostBoundPorts(val) {
@@ -188,7 +199,7 @@ func reshapePublishEndpointsRec(n *yaml.Node) bool {
 			}
 		}
 		for i := 1; i < len(n.Content); i += 2 {
-			if reshapePublishEndpointsRec(n.Content[i]) {
+			if reshapePublishEndpointsRec(n.Content[i], out) {
 				changed = true
 			}
 		}
@@ -294,7 +305,7 @@ func parseDeployPin(n *yaml.Node) (host string, container int, ok bool) {
 
 // candyPortsToEndpoints rewrites a candy body's `port:` list into `provide.endpoint`.
 // A list entry it cannot read is left in place, so the closed schema names it at load.
-func candyPortsToEndpoints(body *yaml.Node) bool {
+func candyPortsToEndpoints(body *yaml.Node, out io.Writer) bool {
 	idx := -1
 	for i := 0; i+1 < len(body.Content); i += 2 {
 		if body.Content[i].Value == "port" {
@@ -364,7 +375,7 @@ func candyPortsToEndpoints(body *yaml.Node) bool {
 		case "udp":
 			def.Content = append(def.Content, scalar("transport"), scalar("udp"))
 		default:
-			def.LineComment = fmt.Sprintf("# was %s:%d — no endpoint protocol word for %q; set protocol: if it is http, mcp or grpc", e.scheme, e.port, e.scheme)
+			_, _ = fmt.Fprintf(out, "note: port %s:%d has no endpoint protocol word; set protocol: if it is http, mcp or grpc\n", e.scheme, e.port)
 		}
 		endpoint.Content = append(endpoint.Content, keyNode, def)
 	}

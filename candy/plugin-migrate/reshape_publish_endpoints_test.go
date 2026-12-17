@@ -1,6 +1,7 @@
 package migrate
 
 import (
+	"io"
 	"strings"
 	"testing"
 )
@@ -35,15 +36,19 @@ arch:
     ssh: {user: arch, port_auto: true}
 `
 	doc := parseDoc(t, src)
-	if !reshapePublishEndpoints(doc) {
+	var note strings.Builder
+	if !reshapePublishEndpoints(doc, &note) {
 		t.Fatal("first pass reported no change")
+	}
+	if !strings.Contains(note.String(), "no endpoint protocol word") {
+		t.Errorf("the scheme-less endpoint's note was not printed to the operator: %q", note.String())
 	}
 	out := renderDoc(t, doc)
 	for _, want := range []string{
 		"port-8080: {port: 8080}",
 		"port-9090: {port: 9090, protocol: http}",
 		"port-47998: {port: 47998, transport: udp}",
-		"port-5900: {port: 5900} # was tcp:5900",
+		"port-5900: {port: 5900}\n",               // exact line: the history note must not follow it
 		"port-8080: {port: 8080, protocol: grpc}", // the authored endpoint wins
 		"port-18794: {port: 18794}",
 		"port: 8080\n", // the check step's verb input is untouched
@@ -54,6 +59,9 @@ arch:
 			t.Errorf("missing %q in:\n%s", want, out)
 		}
 	}
+	if strings.Contains(out, "# was") {
+		t.Errorf("the history note was written into the authored file:\n%s", out)
+	}
 	for _, gone := range []string{"port: [", "port_auto", "resolved_port", "2222", "ssh:\n      port"} {
 		if strings.Contains(out, gone) {
 			t.Errorf("retired %q survived in:\n%s", gone, out)
@@ -62,7 +70,7 @@ arch:
 	if strings.Count(out, "ssh:") != 1 {
 		t.Errorf("an ssh: mapping emptied by the rewrite must be removed:\n%s", out)
 	}
-	if reshapePublishEndpoints(doc) {
+	if reshapePublishEndpoints(doc, io.Discard) {
 		t.Errorf("second pass changed the document:\n%s", renderDoc(t, doc))
 	}
 }
@@ -83,7 +91,7 @@ web:
     port: ["8080:80"]
 `
 	doc := parseDoc(t, src)
-	if !reshapePublishEndpoints(doc) {
+	if !reshapePublishEndpoints(doc, io.Discard) {
 		t.Fatal("first pass reported no change")
 	}
 	out := renderDoc(t, doc)
@@ -100,7 +108,7 @@ web:
 	if strings.Contains(out, "port: [") || strings.Contains(out, "8080") {
 		t.Errorf("a retired pin survived:\n%s", out)
 	}
-	if reshapePublishEndpoints(doc) {
+	if reshapePublishEndpoints(doc, io.Discard) {
 		t.Errorf("second pass changed the document:\n%s", renderDoc(t, doc))
 	}
 }
@@ -153,7 +161,7 @@ own-vm:
       port_forwards: ["auto:6443"]
 `
 	doc := parseDoc(t, src)
-	if !reshapePublishEndpoints(doc) {
+	if !reshapePublishEndpoints(doc, io.Discard) {
 		t.Fatal("first pass reported no change")
 	}
 	out := renderDoc(t, doc)
@@ -174,7 +182,7 @@ own-vm:
 	if strings.Count(out, "network:") != 1 {
 		t.Errorf("the template's emptied network: must be removed (only own-vm keeps one):\n%s", out)
 	}
-	if reshapePublishEndpoints(doc) {
+	if reshapePublishEndpoints(doc, io.Discard) {
 		t.Errorf("second pass changed the document:\n%s", renderDoc(t, doc))
 	}
 }

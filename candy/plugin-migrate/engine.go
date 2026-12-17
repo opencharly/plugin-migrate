@@ -108,7 +108,6 @@ var goHooks = map[string]func(*yaml.Node) bool{
 	"reshapePipelineLobster":   reshapePipelineLobster,   // legacy kind:pipeline stages: grammar → lobster steps:/verb-sugar grammar (reshape_pipeline_lobster.go)
 	"retireEmptyGroupNode":     retireEmptyGroupNode,     // barren `group:` node with nothing to promote → retired (reshape_retire_empty_group.go)
 	"stripDeployVolumePath":    stripDeployVolumePath,    // deploy volume placement `path:` removal (reshape_deploy_volume_path.go)
-	"reshapePublishEndpoints":  reshapePublishEndpoints,  // candy port: → provide.endpoint; vm ssh.port/port_auto + resolved_port dropped (reshape_publish_endpoints.go)
 	"reshapePackagingVariant":  reshapePackagingVariant,  // packaging variants/plugins/formats.depends/default_variant → depend + variant{plugin} (reshape_packaging_variant.go)
 	"reshapeCandyVolumeMount":  reshapeCandyVolumeMount,  // candy volume: [{name,path,sharing}] → mount: {name: {path}}; shared → default mount name (reshape_candy_volume_mount.go)
 	"reshapeSharedMountLease":  reshapeSharedMountLease,  // a key-named shared store over a lease-less mount point → lease: shared, <candy>-<key> (reshape_shared_mount_lease.go)
@@ -119,6 +118,7 @@ var goHooks = map[string]func(*yaml.Node) bool{
 	"pluginKeyToWord":          pluginKeyToWord,          // plugin: entries keyed plugin-<word> → the word of their repo (reshape_plugin_key.go)
 	"reshapeServiceListToMap":  reshapeServiceListToMap,  // candy service: list of #CandyService entries → DESIGN's map keyed by name (reshape_service_list_to_map.go)
 	"reshapePackagingWords":    reshapePackagingWords,    // packaging variant plugin/depend lists: plugin-<word> → the word (reshape_packaging_words.go)
+	"reshapeNeedUseRows":       reshapeNeedUseRows,       // need/use nesting.userns → isolation.userns, container/vm dropped, mount refused (reshape_need_use_nesting_mount.go)
 }
 
 // projectReshape is what a project hook hands the engine: the transform for the project's own
@@ -135,11 +135,12 @@ type projectReshape struct {
 // entry. The hook runs once per step, before any document of that step is written, so its error is
 // the step failing loudly with nothing half-written by it.
 var projectHooks = map[string]func(*MigrateContext) (projectReshape, error){
-	"defaultsToLocalSection":    defaultsToLocalSection,    // defaults: build/operations tunables → the local document's section: (reshape_defaults_homes.go)
-	"defaultsToDefaultAndBoxes": defaultsToDefaultAndBoxes, // defaults: registry → default.image_registry; box fields → each box (reshape_defaults_homes.go)
-	"adoptDeployedVolumes":      adoptDeployedVolumes,      // the named volumes a deployed unit mounts → mount.<key>.name in the per-host document (reshape_adopt_deployed_volumes.go)
-	"deployVolumeListToMount":   deployVolumeListToMount,   // a per-host volume: list → the entry's mount: map, each store kept (reshape_deploy_volume_list.go)
-	"placeAdoptedVolumes":       placeAdoptedVolumes,       // the volume node of an adopted name (reshape_place_adopted_volumes.go)
+	"defaultsToLocalSection":    defaultsToLocalSection,      // defaults: build/operations tunables → the local document's section: (reshape_defaults_homes.go)
+	"defaultsToDefaultAndBoxes": defaultsToDefaultAndBoxes,   // defaults: registry → default.image_registry; box fields → each box (reshape_defaults_homes.go)
+	"adoptDeployedVolumes":      adoptDeployedVolumes,        // the named volumes a deployed unit mounts → mount.<key>.name in the per-host document (reshape_adopt_deployed_volumes.go)
+	"deployVolumeListToMount":   deployVolumeListToMount,     // a per-host volume: list → the entry's mount: map, each store kept (reshape_deploy_volume_list.go)
+	"reshapePublishEndpoints":   reshapePublishEndpointsHook, // candy port: → provide.endpoint; a scheme-less note prints to the run's writer (reshape_publish_endpoints.go)
+	"placeAdoptedVolumes":       placeAdoptedVolumes,         // the volume node of an adopted name (reshape_place_adopted_volumes.go)
 }
 
 // hookRegistered reports whether an `apply:` name is a registered hook of either kind.
