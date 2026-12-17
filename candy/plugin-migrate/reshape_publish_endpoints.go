@@ -375,7 +375,7 @@ func candyPortsToEndpoints(body *yaml.Node, out io.Writer) bool {
 		case "udp":
 			def.Content = append(def.Content, scalar("transport"), scalar("udp"))
 		default:
-			fmt.Fprintf(out, "note: port %s:%d has no endpoint protocol word; set protocol: if it is http, mcp or grpc\n", e.scheme, e.port)
+			_, _ = fmt.Fprintf(out, "note: port %s:%d has no endpoint protocol word; set protocol: if it is http, mcp or grpc\n", e.scheme, e.port)
 		}
 		endpoint.Content = append(endpoint.Content, keyNode, def)
 	}
