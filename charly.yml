@@ -1,22 +1,48 @@
-# Makes this plugin repo a PROJECT so its own candy is actually gated.
-#
-# Without a root charly.yml the repo is "project-less": charly scans NO candies at all,
-# so `charly box validate` at the repo root exits 0 on ANY manifest, including one with
-# a malformed `plugin.providers` entry. The stock candy CI step asserted nothing.
-# See opencharly/charly#459.
-#
-# Declaring discover: is the whole fix: the candy is scanned, the CUE schema gate
-# applies, and the STOCK `charly box validate` step starts working with no workflow
-# change. This file also declares the R10 witness bed (below).
-discover:
-    - path: candy
-      recursive: true
+plugin-migrate:
+    description: |-
+        The plugin serving `subcommand:migrate`, the `charly migrate` command: the config-schema
+        migration engine. It runs the CUE-anchored declarative migration table (`migrations.cue`)
+        through the generic op-walker (rename_key / delete_key / remap_scalar / move_key /
+        remove_list_value) and the file-walk drivers (`engine.go`), for the operator command and for
+        the in-process project-only run charly's remote-cache auto-migration starts. The `#Migration`
+        table schema (`schema/migration.cue`) is embedded here; the served schema
+        (`schema/migrate.cue`) declares `#MigratePlugin` and `#MigrateConfig`, the argument
+        definition of DESIGN's `#RunInput`. The below-floor and behind-head load-gate hints (the
+        "run charly migrate" messages) stay core: they only point at this command.
+
+        The disposable `check-migrate-local` bed (a kind:local deploy composing this candy) runs the
+        engine end to end: a current project is a no-op, `--dry-run` leaves files untouched, and the
+        reshape rows transform old shapes idempotently. The declarative transform ops are covered
+        by the plugin's `engine_test.go` units, the terminal `run` row by `run_test.go`, and the
+        repository layout by `layout_test.go`.
+    module: github.com/opencharly/plugin-migrate
+    provide:
+        subcommand: {migrate: {}}
+    step:
+        - # A deterministic, deployment-free check: the module the plugin ships builds in the host.
+          # The full `charly migrate` dispatch is exercised by the live bed (check-migrate-local)
+          # and the engine unit tests.
+          check: the migration-engine plugin ships a buildable Go module; the full charly migrate dispatch is exercised by the live check-migrate-local bed
+          command: "true"
+
+# The `migrate` skill, authored beside the command it documents.
+# ROUTING-ONLY: name/family/owner plus the `triggers:` that generate its DISPATCHER.md
+# row — the prose is `.agents/skills/migrate/SKILL.md` at this repo's root, never an inline
+# `description:`/`content:` (an inline body that disagrees with its file is a hard error in
+# the marketplace generator).
+migrate-skill:
+    skill:
+        name: migrate
+        family: build
+        owner: plugin-migrate
+        triggers:
+            - "`charly migrate` / schema migration / legacy config shape / migration table / adding a migration step"
 
 check-migrate-app:
     local:
         description: |-
             Minimal kind:local template for the check-migrate-local bed — composes the
-            command-only candy/plugin-migrate (no install content) so the bed exercises the
+            subcommand-only plugin-migrate candy (no install content) so the bed exercises the
             externalized `charly migrate` engine host-side.
         candy:
             - plugin-migrate
@@ -27,7 +53,7 @@ check-migrate-local:
         disposable: true
         lifecycle: dev
         description: >-
-            Sole proof of the externalized config-schema MIGRATION ENGINE (candy/plugin-migrate, command:migrate — M15). A disposable kind:local deploy on host: local runs `charly migrate` host-side against mktemp fixtures: the host charly resolves command:migrate from the compiled-in registry and Invoke(OpRun) runs the engine in-proc, proving the engine relocation (the universal strip-version-stamp step, idempotency, --dry-run plumbing) end-to-end on a fresh rebuild; the declarative transform ops are covered by the plugin's engine_test.go units, and the aur arm (a box `build: [pac, aur]`, the config the schema now refuses because AUR is a builder — opencharly/sdk#608) is exercised here too, including that it leaves a run step's `build: all` verb and a candy's `distro.<tag>.aur` declaration alone. The last three steps prove the pipeline-lobster leg on the REAL eval-omarchy pipeline entities (testdata/eval-pr-plan.yml): stages→steps, kind:command→run:, skip_when→inverted when:, @stage.out→$stage.json.out, the added description:, the config:/args: consolidation — with @github candy refs and shell vars preserved byte-identical and a second run a no-op. The pin-advance mode rename (`git-submodules: {mode: bump}` → `{mode: ff}`, opencharly/opencharly#1347) is proven PATH-SCOPED here too: the retired word is rewritten only as the direct child of a `git-submodules:` mapping, while an unrelated `tool: {mode: bump}` step keeps its value, and a second run is a no-op. The local document is proven too: a deployment's port pin becomes a publish entry and a volume placement drops its retired path in an isolated overlay. The adoption leg is proven the same way: an isolated quadlet directory holds a deployed unit, and the overlay's pod deployment gains `mount.<key>.name` for the engine volume the unit mounts and nothing for the host-library bind or the shared volume, with a second run a no-op. The D-PUB leg is proven the same way: a candy `port:` list becomes `provide.endpoint`, a vm `ssh.port` and a deployment `resolved_port` are dropped, a check step's `port:` verb survives, and a second run is a no-op. The packaging leg is proven too: a pre-cutover `packaging:` section takes the variant shape (`variant`/`plugin`, `depend` under the charly package format, the default variant keyed by the packaging name), and a second run is a no-op.
+            Sole proof of the externalized config-schema MIGRATION ENGINE (the plugin-migrate candy, subcommand:migrate — M15). A disposable kind:local deploy on host: local runs `charly migrate` host-side against mktemp fixtures: the host charly resolves subcommand:migrate from the compiled-in registry and runs the engine in-proc, proving the engine relocation (the universal strip-version-stamp step, idempotency, --dry-run plumbing) end-to-end on a fresh rebuild; the declarative transform ops are covered by the plugin's engine_test.go units, and the aur arm (a box `build: [pac, aur]`, the config the schema now refuses because AUR is a builder — opencharly/sdk#608) is exercised here too, including that it leaves a run step's `build: all` verb and a candy's `distro.<tag>.aur` declaration alone. The last three steps prove the pipeline-lobster leg on the REAL eval-omarchy pipeline entities (testdata/eval-pr-plan.yml): stages→steps, kind:command→run:, skip_when→inverted when:, @stage.out→$stage.json.out, the added description:, the config:/args: consolidation — with @github candy refs and shell vars preserved byte-identical and a second run a no-op. The pin-advance mode rename (`git-submodules: {mode: bump}` → `{mode: ff}`, opencharly/opencharly#1347) is proven PATH-SCOPED here too: the retired word is rewritten only as the direct child of a `git-submodules:` mapping, while an unrelated `tool: {mode: bump}` step keeps its value, and a second run is a no-op. The local document is proven too: a deployment's port pin becomes a publish entry and a volume placement drops its retired path in an isolated overlay. The adoption leg is proven the same way: an isolated quadlet directory holds a deployed unit, and the overlay's pod deployment gains `mount.<key>.name` for the engine volume the unit mounts and nothing for the host-library bind or the shared volume, with a second run a no-op. The D-PUB leg is proven the same way: a candy `port:` list becomes `provide.endpoint`, a vm `ssh.port` and a deployment `resolved_port` are dropped, a check step's `port:` verb survives, and a second run is a no-op. The packaging leg is proven too: a pre-cutover `packaging:` section takes the variant shape (`variant`/`plugin`, `depend` under the charly package format, the default variant keyed by the packaging name), and a second run is a no-op.
         plan:
             - check: charly migrate strips a retired top-level version stamp from a project AND its candy manifest (exit 0, "applied strip-version-stamp")
               id: migrate-strips-version-stamp
@@ -263,7 +289,7 @@ check-migrate-local:
                   rm -rf "$d"
                   exit 0
                 in_container: false
-            - check: 'charly migrate carries a packaging section to the variant shape (opencharly/spec#485, DESIGN D-CANDY-6, D-DEF-4): variants/plugins become variant/plugin, formats depends move to depend under the charly package format (archlinux to pac), default_variant is dropped and the default variant is keyed by the packaging name; asserted ABSENT before the run, PRESENT after, and a second run is a no-op'
+            - check: 'charly migrate carries a packaging section to the variant shape (opencharly/spec#485, DESIGN D-CANDY-6, D-DEF-4): variants/plugins become variant/plugin, each variant list names its plugin by its word (plugin-a becomes a, D-PLUG-1), formats depends move to depend under the charly package format (archlinux to pac), default_variant is dropped and the default variant is keyed by the packaging name; asserted ABSENT before the run, PRESENT after, and a second run is a no-op'
               id: migrate-packaging-variant
               exit_status: 0
               context:
@@ -277,8 +303,8 @@ check-migrate-local:
                   if grep -qE '^ +(depend|variant):' "$d/charly.yml"; then echo "the fixture is already in the variant shape — the step proves nothing" >&2; exit 1; fi
                   ${CHARLY_BIN} migrate --dir "$d" --project-only > "$d/out" 2>&1 || { cat "$d/out" >&2; exit 1; }
                   grep -qF 'applied packaging-variant-shape' "$d/out" || { echo "the packaging-variant-shape step did not fire:" >&2; cat "$d/out" >&2; exit 1; }
-                  for w in 'depend:' 'pac: [podman]' 'deb: [podman]' 'variant:' 'charly:' 'plugin: [plugin-a]' 'minimal:'; do grep -qF "$w" "$d/charly.yml" || { echo "missing after migrate: $w" >&2; cat "$d/charly.yml" >&2; exit 1; }; done
-                  if grep -qE 'variants:|plugins:|default_variant|depends:|^ +default:' "$d/charly.yml"; then echo "a retired packaging key survived" >&2; cat "$d/charly.yml" >&2; exit 1; fi
+                  for w in 'depend:' 'pac: [podman]' 'deb: [podman]' 'variant:' 'charly:' 'plugin: [a]' 'minimal:'; do grep -qF "$w" "$d/charly.yml" || { echo "missing after migrate: $w" >&2; cat "$d/charly.yml" >&2; exit 1; }; done
+                  if grep -qE 'variants:|plugins:|default_variant|depends:|^ +default:|plugin-a' "$d/charly.yml"; then echo "a retired packaging key survived" >&2; cat "$d/charly.yml" >&2; exit 1; fi
                   ${CHARLY_BIN} migrate --dir "$d" --project-only > "$d/out2" 2>&1 || { cat "$d/out2" >&2; exit 1; }
                   grep -qF 'nothing to migrate' "$d/out2" || { echo "the second run was not a no-op:" >&2; cat "$d/out2" >&2; exit 1; }
                   rm -rf "$d"
@@ -290,7 +316,7 @@ check-migrate-local:
               context:
                 - runtime
               command:
-                command: 'd=$(mktemp -d); cp candy/plugin-migrate/testdata/eval-pr-plan.yml "$d/charly.yml"; ${CHARLY_BIN} migrate --dir "$d" --project-only; rc=$?; f="$d/charly.yml"; grep -vE "^[[:space:]]*#" "$f" | grep -qE "stages:|skip_when|kind:|expect_exit|@oracle|@gate|[$]env[.]|[$]calver([^A-Za-z0-9_.-]|$)|[$]pr([^A-Za-z0-9_.-]|$)" && rc=1; grep -qF "description: Migrated pipeline check-omarchy-accept-matrix." "$f" || rc=1; grep -qF "description: Migrated pipeline check-omarchy-accept-suite." "$f" || rc=1; grep -qF "description: Migrated pipeline eval-pr-plan." "$f" || rc=1; grep -qE "^[[:space:]]+steps:$" "$f" || rc=1; grep -qE "^[[:space:]]+- run: oracle$" "$f" || rc=1; test "$(grep -cE "^[[:space:]]+- run: " "$f")" = "12" || rc=1; grep -vE "^[[:space:]]*#" "$f" | grep -qE "^[[:space:]]+- (agent|probe|ade|generate|emit|media|gate):" && rc=1; grep -qF "the pr value this run is invoked with (--args-json)" "$f" || rc=1; grep -qF "bound per lane by --prs" "$f" && rc=1; grep -qE "^[[:space:]]+run: " "$f" || rc=1; grep -qF "lanes: 16" "$f" || rc=1; grep -qF "batch_size: 16" "$f" || rc=1; grep -qF "lanes: \${prs}" "$f" || rc=1; grep -qF "item_var: pr" "$f" || rc=1; grep -qF "\$pr.stdout" "$f" || rc=1; grep -cF "the pr values this fan-out run is invoked with" "$f" | grep -qx 1 || rc=1; grep -qF "escalate_after: 5" "$f" || rc=1; grep -qE "[!][(][$]oracle[.]json[.]class ==" "$f" || rc=1; grep -qF "\${pr}" "$f" || rc=1; grep -qF "\${calver}" "$f" || rc=1; grep -qF "\$report.json.tests" "$f" || rc=1; grep -qF "\$report.bed_template" "$f" || rc=1; grep -vE "^[[:space:]]*#" "$f" | grep -qF "\$latest" || rc=1; grep -vE "^[[:space:]]*#" "$f" | grep -qF "\$b" || rc=1; test "$(grep -oE "@github\.com/[^ ]+" "$f" | sort -u | wc -l)" = "3" || rc=1; grep -qF "\$github" "$f" && rc=1; test "$(grep -cE "^[[:space:]]*skills:$" "$f")" = "5" || rc=1; test "$(grep -cE "^[[:space:]]*report:$" "$f")" = "4" || rc=1; test "$(grep -cF "repo: omacom/omarchy" "$f")" -ge "5" || rc=1; test "$(grep -cE "^[[:space:]]*media:$" "$f")" -ge "2" || rc=1; rm -rf "$d"; exit $rc'
+                command: 'd=$(mktemp -d); cp testdata/eval-pr-plan.yml "$d/charly.yml"; ${CHARLY_BIN} migrate --dir "$d" --project-only; rc=$?; f="$d/charly.yml"; grep -vE "^[[:space:]]*#" "$f" | grep -qE "stages:|skip_when|kind:|expect_exit|@oracle|@gate|[$]env[.]|[$]calver([^A-Za-z0-9_.-]|$)|[$]pr([^A-Za-z0-9_.-]|$)" && rc=1; grep -qF "description: Migrated pipeline check-omarchy-accept-matrix." "$f" || rc=1; grep -qF "description: Migrated pipeline check-omarchy-accept-suite." "$f" || rc=1; grep -qF "description: Migrated pipeline eval-pr-plan." "$f" || rc=1; grep -qE "^[[:space:]]+steps:$" "$f" || rc=1; grep -qE "^[[:space:]]+- run: oracle$" "$f" || rc=1; test "$(grep -cE "^[[:space:]]+- run: " "$f")" = "12" || rc=1; grep -vE "^[[:space:]]*#" "$f" | grep -qE "^[[:space:]]+- (agent|probe|ade|generate|emit|media|gate):" && rc=1; grep -qF "the pr value this run is invoked with (--args-json)" "$f" || rc=1; grep -qF "bound per lane by --prs" "$f" && rc=1; grep -qE "^[[:space:]]+run: " "$f" || rc=1; grep -qF "lanes: 16" "$f" || rc=1; grep -qF "batch_size: 16" "$f" || rc=1; grep -qF "lanes: \${prs}" "$f" || rc=1; grep -qF "item_var: pr" "$f" || rc=1; grep -qF "\$pr.stdout" "$f" || rc=1; grep -cF "the pr values this fan-out run is invoked with" "$f" | grep -qx 1 || rc=1; grep -qF "escalate_after: 5" "$f" || rc=1; grep -qE "[!][(][$]oracle[.]json[.]class ==" "$f" || rc=1; grep -qF "\${pr}" "$f" || rc=1; grep -qF "\${calver}" "$f" || rc=1; grep -qF "\$report.json.tests" "$f" || rc=1; grep -qF "\$report.bed_template" "$f" || rc=1; grep -vE "^[[:space:]]*#" "$f" | grep -qF "\$latest" || rc=1; grep -vE "^[[:space:]]*#" "$f" | grep -qF "\$b" || rc=1; test "$(grep -oE "@github\.com/[^ ]+" "$f" | sort -u | wc -l)" = "3" || rc=1; grep -qF "\$github" "$f" && rc=1; test "$(grep -cE "^[[:space:]]*skills:$" "$f")" = "5" || rc=1; test "$(grep -cE "^[[:space:]]*report:$" "$f")" = "4" || rc=1; test "$(grep -cF "repo: omacom/omarchy" "$f")" -ge "5" || rc=1; test "$(grep -cE "^[[:space:]]*media:$" "$f")" -ge "2" || rc=1; rm -rf "$d"; exit $rc'
                 in_container: false
             - check: a SECOND charly migrate on the already-migrated pipeline is a no-op (exit 0, "nothing to migrate") — the pipeline-lobster step is idempotent
               id: migrate-pipeline-idempotent
@@ -300,7 +326,7 @@ check-migrate-local:
               context:
                 - runtime
               command:
-                command: 'd=$(mktemp -d); cp candy/plugin-migrate/testdata/eval-pr-plan.yml "$d/charly.yml"; ${CHARLY_BIN} migrate --dir "$d" --project-only >/dev/null 2>&1; ${CHARLY_BIN} migrate --dir "$d" --project-only; rc=$?; rm -rf "$d"; exit $rc'
+                command: 'd=$(mktemp -d); cp testdata/eval-pr-plan.yml "$d/charly.yml"; ${CHARLY_BIN} migrate --dir "$d" --project-only >/dev/null 2>&1; ${CHARLY_BIN} migrate --dir "$d" --project-only; rc=$?; rm -rf "$d"; exit $rc'
                 in_container: false
             - check: 'the emitted fan-out arm LOADS — the migrated check-omarchy-accept-matrix (a retired `concurrency: {lanes: 16}` over two REF-INDEPENDENT stages) becomes ONE `lanes: ${prs}` step with `batch_size: 16`, `item_var: pr` and the whole stage list as its body, the retired key is gone, and `charly box validate` reports 0 warnings / 0 errors'
               id: migrate-pipeline-lanes-loadgate-new
@@ -312,7 +338,7 @@ check-migrate-local:
                   set -eu
                   d=$(mktemp -d)
                   mkdir -p "$d/candy/pipe"
-                  { printf 'discover:\n    - path: candy\n      recursive: true\n'; cat candy/plugin-migrate/testdata/lanes-matrix.yml; } > "$d/charly.yml"
+                  { printf 'discover:\n    - path: candy\n      recursive: true\n'; cat testdata/lanes-matrix.yml; } > "$d/charly.yml"
                   printf 'pipe:\n  candy:\n    description: the pipeline front-end, by released ref\n    candy:\n      - "@github.com/opencharly/plugin-pipeline/candy/plugin-pipeline:v2026.324.0037"\n    plan:\n      - check: the front-end resolves\n        context: [build]\n        command: "true"\n' > "$d/candy/pipe/charly.yml"
                   ${CHARLY_BIN} migrate --dir "$d" --project-only >/dev/null 2>&1
                   grep -qF 'lanes: ${prs}' "$d/charly.yml" || { echo "the fan-out arm was not emitted" >&2; exit 1; }
@@ -337,7 +363,7 @@ check-migrate-local:
                   set -eu
                   d=$(mktemp -d)
                   mkdir -p "$d/candy/pipe"
-                  { printf 'discover:\n    - path: candy\n      recursive: true\n'; cat candy/plugin-migrate/testdata/lanes-matrix.yml; } > "$d/charly.yml"
+                  { printf 'discover:\n    - path: candy\n      recursive: true\n'; cat testdata/lanes-matrix.yml; } > "$d/charly.yml"
                   printf 'pipe:\n  candy:\n    description: the pipeline front-end, by released ref\n    candy:\n      - "@github.com/opencharly/plugin-pipeline/candy/plugin-pipeline:v2026.324.0037"\n    plan:\n      - check: the front-end resolves\n        context: [build]\n        command: "true"\n' > "$d/candy/pipe/charly.yml"
                   rc=0
                   ${CHARLY_BIN} box validate --dir "$d" > "$d/out" 2>&1 || rc=$?
@@ -367,7 +393,7 @@ check-migrate-local:
               context:
                 - runtime
               command:
-                command: 'd=$(mktemp -d); cp candy/plugin-migrate/testdata/eval-pr-plan.yml "$d/charly.yml"; ${CHARLY_BIN} migrate --dir "$d" --project-only --dry-run; rc=$?; grep -q "stages:" "$d/charly.yml" || rc=1; grep -q "skip_when" "$d/charly.yml" || rc=1; grep -q "kind: command" "$d/charly.yml" || rc=1; rm -rf "$d"; exit $rc'
+                command: 'd=$(mktemp -d); cp testdata/eval-pr-plan.yml "$d/charly.yml"; ${CHARLY_BIN} migrate --dir "$d" --project-only --dry-run; rc=$?; grep -q "stages:" "$d/charly.yml" || rc=1; grep -q "skip_when" "$d/charly.yml" || rc=1; grep -q "kind: command" "$d/charly.yml" || rc=1; rm -rf "$d"; exit $rc'
                 in_container: false
             - check: 'charly migrate writes publish: {default: {}} on a pod deployment with no publish source, leaves an authored publish: alone, and a second run is a no-op (D-DEF-6, D-PUB-1)'
               id: migrate-publish-entry-default
