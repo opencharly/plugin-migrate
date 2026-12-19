@@ -1,4 +1,4 @@
-// Package migrate is the COMPILED-IN charly plugin owning the config-schema migration
+// Package migrate is the charly plugin owning the config-schema migration
 // engine (M15). It advertises subcommand:migrate — the `charly migrate` operator command
 // AND the in-proc engine charly's remote-cache auto-migration (refs.go) invokes. The
 // shape-driven declarative migration table + the generic op-walker + the file-walk drivers
@@ -26,9 +26,9 @@ import (
 	pb "github.com/opencharly/spec/proto"
 )
 
-// modulePath is this plugin's own Go module; the compiled-in placement resolves its
+// modulePath is this plugin's own Go module; a binary that embeds the plugin resolves its
 // release identity from the host binary's build info through it.
-const modulePath = "github.com/opencharly/plugin-migrate/candy/plugin-migrate"
+const modulePath = "github.com/opencharly/plugin-migrate"
 
 //go:embed schema/migrate.cue
 var schemaFS embed.FS

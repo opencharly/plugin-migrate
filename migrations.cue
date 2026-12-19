@@ -2,7 +2,7 @@
 // `charly migrate` engine interprets (embedded via //go:embed in engine.go).
 // Each entry is validated at process start against #Migration (schema/migration.cue,
 // beside this file in the plugin). Both the table DATA and the #Migration schema live
-// HERE in candy/plugin-migrate, OUTSIDE the sdk schema, so neither enters the spec
+// HERE in the plugin module, OUTSIDE the sdk schema, so neither enters the spec
 // codegen / vocab concatenation — engine data + a plugin-only validation schema, not
 // ingress.
 //

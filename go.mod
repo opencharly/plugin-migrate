@@ -1,4 +1,4 @@
-module github.com/opencharly/plugin-migrate/candy/plugin-migrate
+module github.com/opencharly/plugin-migrate
 
 go 1.27.5
 

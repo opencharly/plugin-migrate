@@ -28,7 +28,7 @@ Every landing of ANY repo carries a **fresh** annotated release git tag `v<YYYY.
 
 ## The migration table (declarative data)
 
-The migration steps are **declarative DATA, not code**: an ordered list embedded from **`candy/plugin-migrate/migrations.cue`**, validated at process start against the `#Migration` schema in **`candy/plugin-migrate/schema/migration.cue`**. That schema is `@go(-)` — it generates no Go type — and lives IN the plugin: it is validation-only, read by this engine and by no charly core code, so per the kernel/plugin boundary law it stays out of the SDK contract. The list is ORDERED — the order the cutovers were authored in, which is the only correct replay order — and `charly migrate` applies every step, in order.
+The migration steps are **declarative DATA, not code**: an ordered list embedded from **`migrations.cue`**, validated at process start against the `#Migration` schema in **`candy/plugin-migrate/schema/migration.cue`**. That schema is `@go(-)` — it generates no Go type — and lives IN the plugin: it is validation-only, read by this engine and by no charly core code, so per the kernel/plugin boundary law it stays out of the SDK contract. The list is ORDERED — the order the cutovers were authored in, which is the only correct replay order — and `charly migrate` applies every step, in order.
 
 A step is:
 
@@ -38,7 +38,7 @@ A step is:
 
 `name` labels the step for `--dry-run` output and progress. `touches_host: true` flags a step that mutates per-host state (`~/.config/charly`, quadlets, `.secrets`) — remote-cache auto-migration runs only their project half (see below). A step carries EITHER an `ops:` list OR a single `apply:` hook, never both; that "exactly one of the two" rule is enforced in Go, since CUE's field-presence comparison is too fragile for the gate.
 
-**The op vocabulary — each op is DATA, zero Go.** Five generic transforms cover the common cutovers, all applied by ONE comment-preserving yaml.v3 interpreter (the op-walker in `candy/plugin-migrate/engine.go`):
+**The op vocabulary — each op is DATA, zero Go.** Five generic transforms cover the common cutovers, all applied by ONE comment-preserving yaml.v3 interpreter (the op-walker in `engine.go`):
 
 | Op | Shape | Effect |
 |---|---|---|
@@ -54,7 +54,7 @@ A step is:
 
 **CUE has NO transformation capability.** CUE is monotone unification — it can validate, default, require, and close, and nothing more; it CANNOT rewrite a config. So CUE owns exactly ONE thing here: the SHAPE of the declarative table (`#Migration` validates every entry at startup). Every actual transform is Go — the generic op-walker, or an `apply:` hook. Do not expect CUE to migrate anything.
 
-**The current table.** `candy/plugin-migrate/migrations.cue` is the authoritative list — read it there; each entry carries its own comment explaining the reshape and why the declarative ops could not express it. The entries run in the order the cutovers were authored in (the only correct replay order) and are:
+**The current table.** `migrations.cue` is the authoritative list — read it there; each entry carries its own comment explaining the reshape and why the declarative ops could not express it. The entries run in the order the cutovers were authored in (the only correct replay order) and are:
 
 | name | declarative ops | `apply:` hook | `touches_host` |
 |---|---|---|---|
@@ -103,9 +103,9 @@ On top of the table the engine ALWAYS applies one further step, **`strip-version
 
 ## How it runs
 
-The migration engine is a **COMPILED-IN plugin** (`candy/plugin-migrate`, `subcommand:migrate`) — the engine, table, schema, and CLI live in the plugin, out of charly core; core keeps only the load-gate HINT (the `Run: charly migrate` message a closed-schema load failure carries). `charly migrate` dispatches through the compiled-in `subcommand:migrate`: the `run` terminal row serves progress chunks and an exit status, the CLI entrypoint `CliMain` runs the same engine helper, and the remote-cache auto-migration runs it in-proc with `--project-only`. The served schema (`schema/migrate.cue`) declares `#MigrateConfig`, the argument definition of `#RunInput.config`. Compiled-in placement is load-bearing: migrate is whole-project file-based and must run when the config is exactly what cannot load, so it can never be discovered out-of-process.
+The migration engine is the plugin at this repository's root (`plugin-migrate`, `subcommand:migrate`, DESIGN §4.1) — the engine, table, schema and CLI live in the plugin, out of charly core; core keeps only the load-gate HINT (the `Run: charly migrate` message a closed-schema load failure carries). `charly migrate` dispatches through `subcommand:migrate`: the `run` terminal row serves progress chunks and an exit status, the CLI entrypoint `CliMain` runs the same engine helper, and the remote-cache auto-migration runs it with `--project-only`. The served schema (`schema/migrate.cue`) declares `#MigrateConfig`, the argument definition of `#RunInput.config`.
 
-`runMigrations` (`candy/plugin-migrate/engine.go`) walks the table in declaration order:
+`runMigrations` (`engine.go`) walks the table in declaration order:
 
 - **no `charly.yml` in the directory** → reports `no <file> in <dir> — nothing to migrate`.
 - **otherwise** → applies every step (the generic op-walker or an `apply:` hook) in order, then the universal `strip-version-stamp`, and reports `nothing to migrate` when nothing changed.
@@ -124,7 +124,7 @@ There is no version gate to trip. Compatibility has ONE mechanism — the **CLOS
 
 **This section is maintenance the charly project performs on its OWN schema.** Nothing in it is a step a charly user runs — the user-facing surface is the single command `charly migrate`, unchanged. It is recorded here because this skill owns the migration table.
 
-The declarative engine's payoff: the common case needs **zero new Go**. Append ONE entry to **`candy/plugin-migrate/migrations.cue`**, expressing the transform as an `ops:` list (`rename_key` / `delete_key` / `remap_scalar` / `move_key` / `remove_list_value`). Because the table is order-driven and version-free, there is no CalVer to bump and no cross-repo sequence — the entry IS the whole change, and it is idempotent by contract. A **structural reshape the five ops can't express** additionally registers ONE `goHooks` entry (a Go function named by the step's `apply:` field). Ship the entry in the same change that alters the schema, and update the repo's own versioned YAML.
+The declarative engine's payoff: the common case needs **zero new Go**. Append ONE entry to **`migrations.cue`**, expressing the transform as an `ops:` list (`rename_key` / `delete_key` / `remap_scalar` / `move_key` / `remove_list_value`). Because the table is order-driven and version-free, there is no CalVer to bump and no cross-repo sequence — the entry IS the whole change, and it is idempotent by contract. A **structural reshape the five ops can't express** additionally registers ONE `goHooks` entry (a Go function named by the step's `apply:` field). Ship the entry in the same change that alters the schema, and update the repo's own versioned YAML.
 
 **The validated schema is CUE-single-source.** The `@go()`-annotated `spec/schema/*.cue` defs are the sole source for the Go param structs (generated into `spec/spec` by `charly task cue-gen`); a wire-key change is a CUE edit first, then `charly task cue-gen`, then — only if it breaks existing on-disk configs — a migration-table entry here. A pure codegen refactor that leaves every authored wire key untouched needs NO migration entry. See the `/charly-internals:go` recipe "How to change the charly.yml schema (CUE is the single source of truth)".
 
@@ -145,5 +145,5 @@ Running `charly migrate` twice is a no-op: every step's old shape is absent the 
 - `/charly-core:deploy` — the deploy entries a migration may rewrite
 - `/charly-local:local-spec` — `kind: local` templates
 - `/charly-build:secrets`, `/charly-build:settings` — the credential schema
-- `/charly-internals:go` — loader internals (`LoadUnified` and the closedness gate; the `candy/plugin-migrate/engine.go` op-walker)
+- `/charly-internals:go` — loader internals (`LoadUnified` and the closedness gate; the `engine.go` op-walker)
 - `/charly-internals:cutover-policy` — why hard-cutover + a single idempotent `charly migrate` is the required shape

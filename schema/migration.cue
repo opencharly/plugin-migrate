@@ -1,5 +1,5 @@
 // migration.cue — the SCHEMA for the declarative migration table (the DATA lives
-// beside it in candy/plugin-migrate/migrations.cue). This file lives IN the plugin,
+// beside it in migrations.cue). This file lives IN the plugin,
 // NOT sdk/schema: #Migration is validation-only, consumed ONLY by this plugin's
 // engine and by no charly core code — so per the kernel/plugin boundary law
 // (/charly-internals:plugin) a plugin-only schema lives in its plugin, never the SDK

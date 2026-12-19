@@ -8,7 +8,7 @@
 package main
 
 import (
-	migrate "github.com/opencharly/plugin-migrate/candy/plugin-migrate"
+	migrate "github.com/opencharly/plugin-migrate"
 	"github.com/opencharly/sdk"
 )
 

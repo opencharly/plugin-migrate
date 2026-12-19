@@ -6,7 +6,7 @@ import (
 )
 
 // wantCalver is the expected derived identity; the injected run overrides it with
-// -ldflags '-X github.com/opencharly/plugin-migrate/candy/plugin-migrate.wantCalver=...'.
+// -ldflags '-X github.com/opencharly/plugin-migrate.wantCalver=...'.
 var wantCalver = "(devel)"
 
 // TestNewServerDerivedCalver is the shipped C11 assertion for the derived plugin identity:
