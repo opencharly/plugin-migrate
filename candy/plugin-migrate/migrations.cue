@@ -540,4 +540,18 @@ migrations: [
 		// documents and the per-host overlay can carry a deployment's `need:`.
 		apply: "reshapeNeedUseRows"
 	},
+	{
+		name: "doc-node-identity"
+		// A DOCUMENTATION NODE AUTHORS ITS IDENTITY (D-KIND-6, D-KIND-9; opencharly/opencharly#2239
+		// leg 7). A `skill:` node gains `location` (today's derived path) and, when it carries
+		// none, the `description` its file's frontmatter holds; `triggers` becomes `trigger`; a
+		// `type: agent` node's `model`/`tools` become `agent: {model, tool}`; the retired `name`,
+		// `type`, `model` and `tools` leave. A `marketplace:` node gains the metadata today's
+		// generator hard-codes (caption, imprint, keeper, codebase, homepage, license) and each
+		// family its `bundle`, each field only where the node does not carry it. An inline
+		// `content:` or `references:` is refused: the file is the source of record (D-KIND-9). A
+		// project hook: the description comes from the file at the derived path, which only the
+		// project directory can read. Project-only: neither node lives in the per-host document.
+		apply: "authorDocIdentity"
+	},
 ]

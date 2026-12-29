@@ -140,6 +140,7 @@ var projectHooks = map[string]func(*MigrateContext) (projectReshape, error){
 	"deployVolumeListToMount":   deployVolumeListToMount,     // a per-host volume: list → the entry's mount: map, each store kept (reshape_deploy_volume_list.go)
 	"reshapePublishEndpoints":   reshapePublishEndpointsHook, // candy port: → provide.endpoint; a scheme-less note prints to the run's writer (reshape_publish_endpoints.go)
 	"placeAdoptedVolumes":       placeAdoptedVolumes,         // the volume node of an adopted name (reshape_place_adopted_volumes.go)
+	"authorDocIdentity":         authorDocIdentity,           // skill location/description/agent/trigger and marketplace metadata/bundle (reshape_doc_identity.go)
 }
 
 // hookRegistered reports whether an `apply:` name is a registered hook of either kind.
